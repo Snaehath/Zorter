@@ -219,6 +219,8 @@ pub fn find_undoable_operation(history: &[OperationJournalEntry]) -> Option<Oper
         .find(|op| {
             op.status == "completed"
                 && !op.operation_type.starts_with("rollback:")
+                // Recycle Bin cleanups are undone from the Storage screen.
+                && op.operation_type != "recycle"
                 && !undone.contains(op.id.as_str())
                 && !op.actions.is_empty()
         })

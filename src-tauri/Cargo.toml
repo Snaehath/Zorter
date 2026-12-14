@@ -1,6 +1,6 @@
 [package]
 name = "zorter"
-version = "0.1.0"
+version = "0.2.0"
 description = "Local-First AI File Organizer"
 edition = "2024"
 rust-version = "1.90"
@@ -31,6 +31,10 @@ rfd = "0.15"
 log = "0.4"
 zip = { version = "9.8.2", default-features = false, features = ["deflate"] }
 pdf-extract = "0.12.1"
+trash = "5.4.2"
+sysinfo = { version = "0.38.4", default-features = false, features = ["disk"] }
+rayon = "1.12.0"
+same-file = "1.0.6"
 
 # Smaller, faster release binary for the installer.
 [profile.release]

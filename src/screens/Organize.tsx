@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import {
   ArrowLeft,
   ArrowRight,
@@ -11,7 +12,6 @@ import {
   ListChecks,
   RefreshCw,
   TriangleExclamationPoint,
-  Undo2,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -22,37 +22,54 @@ import { loadOptions, saveOptions } from '../lib/planOptions';
 import type { PlanOptions, PlanReport, PlannedChange } from '../lib/types';
 import { FolderBar } from '../components/FolderBar';
 import { OrganizeOptions } from '../components/OrganizeOptions';
-import { Button, Chip, Heading, Notice, Panel, SectionLabel, Thumb } from '../components/ui';
+import { Button, Chip, Heading, Notice, Panel, SectionLabel, Thumb, Tip } from '../components/kit';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Checkbox } from '@/components/ui/checkbox';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cx } from '../lib/cx';
 
 type Confirm = { changes: PlannedChange[]; label: string };
 
-function ConfirmDialog({ c, busy, onCancel, onConfirm }: { c: Confirm; busy: boolean; onCancel: () => void; onConfirm: () => void }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onCancel();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [busy, onCancel]);
-  const uncertain = c.changes.filter((x) => x.uncertain).length;
+function ConfirmDialog({
+  c,
+  busy,
+  onCancel,
+  onConfirm,
+}: {
+  c: Confirm | null;
+  busy: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const uncertain = c?.changes.filter((x) => x.uncertain).length ?? 0;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6" role="dialog" aria-modal="true">
-      <Panel className="animate-in w-full max-w-[440px] p-6">
-        <div className="mb-1 text-[16px] font-semibold">{c.label}?</div>
-        <p className="text-[13px] leading-relaxed text-dim">
-          {plural(c.changes.length, 'file')} will be renamed or moved
-          {uncertain > 0 && `, including ${uncertain} unanalyzed into Needs-Review/`}. Nothing is overwritten, and you can
-          undo this at any time.
-        </p>
-        <div className="mt-5 flex justify-end gap-2">
-          <Button onClick={onCancel} disabled={busy}>
-            Cancel
+    <AlertDialog open={c !== null} onOpenChange={(open) => !open && !busy && onCancel()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{c?.label}?</AlertDialogTitle>
+          <AlertDialogDescription>
+            {plural(c?.changes.length ?? 0, 'file')} will be renamed or moved
+            {uncertain > 0 && `, including ${uncertain} unanalyzed into Needs-Review/`}. Nothing is overwritten, and you can undo this at
+            any time.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
+          {/* A plain button, not AlertDialogAction, so the dialog stays open while applying. */}
+          <Button variant="success" icon={CircleCheck} onClick={onConfirm} busy={busy} autoFocus className="h-8">
+            Apply {c?.changes.length}
           </Button>
-          <Button variant="success" icon={CircleCheck} onClick={onConfirm} busy={busy} autoFocus>
-            Apply {c.changes.length}
-          </Button>
-        </div>
-      </Panel>
-    </div>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
@@ -86,15 +103,7 @@ function ActionRow({
   );
 }
 
-function Review({
-  plan,
-  onBack,
-  onApply,
-}: {
-  plan: PlanReport;
-  onBack: () => void;
-  onApply: (changes: PlannedChange[]) => void;
-}) {
+function Review({ plan, onBack, onApply }: { plan: PlanReport; onBack: () => void; onApply: (changes: PlannedChange[]) => void }) {
   const [selected, setSelected] = useState<Set<string>>(() => new Set(plan.changes.filter((c) => !c.uncertain).map((c) => c.file_id)));
   const [filter, setFilter] = useState<'all' | 'ready' | 'uncertain'>('all');
   const rows = plan.changes.filter((c) => filter === 'all' || (filter === 'uncertain') === c.uncertain);
@@ -114,22 +123,26 @@ function Review({
   const chosen = plan.changes.filter((c) => selected.has(c.file_id));
 
   return (
-    <div className="animate-in">
+    <div className="screen-in">
       <div className="mb-3 flex items-center gap-2">
         <Button icon={ArrowLeft} onClick={onBack}>
           Back
         </Button>
-        <div className="ml-2 flex rounded-lg border border-line p-0.5 text-[12px]">
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          size="sm"
+          value={filter}
+          onValueChange={(v) => v && setFilter(v as typeof filter)}
+          className="ml-2"
+          aria-label="Show"
+        >
           {(['all', 'ready', 'uncertain'] as const).map((f) => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
-              className={cx('rounded-md px-3 py-1 capitalize', filter === f ? 'bg-select text-white' : 'text-dim hover:text-text')}
-            >
+            <ToggleGroupItem key={f} value={f} className="px-3 text-[12px] capitalize">
               {f === 'uncertain' ? 'Needs review' : f}
-            </button>
+            </ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
         <div className="ml-auto flex gap-2">
           <Button onClick={() => setAll(true)}>Select all</Button>
           <Button onClick={() => setAll(false)}>Select none</Button>
@@ -149,21 +162,26 @@ function Review({
           {rows.map((c) => {
             const on = selected.has(c.file_id);
             return (
-              <label
-                key={c.file_id + c.from}
-                className={cx(
-                  'grid cursor-pointer grid-cols-[36px_56px_1fr_20px_1fr_minmax(0,0.8fr)] items-center gap-3 border-b border-line-soft px-4 py-2 text-[13px] last:border-b-0 hover:bg-raised',
-                  !on && 'opacity-55',
-                )}
-                title={c.description || 'Not analyzed — goes to Needs-Review/'}
-              >
-                <input type="checkbox" checked={on} onChange={() => toggle(c.file_id)} className="h-4 w-4 accent-[#4ade80]" />
-                <Thumb path={c.from} hash={c.hash} className="h-9 w-14 rounded-md" />
-                <span className="truncate text-dim">{c.original_name}</span>
-                <ArrowRight size={14} className="text-faint" />
-                <span className={cx('truncate', c.uncertain ? 'text-warn' : 'text-ok', !on && 'line-through')}>{c.proposed_name}</span>
-                <span className={cx('truncate', c.uncertain ? 'text-warn' : 'text-accent')}>{c.folder}/</span>
-              </label>
+              <Tip key={c.file_id + c.from} content={c.description || 'Not analyzed — goes to Needs-Review/'} side="bottom">
+                <label
+                  className={cx(
+                    'grid cursor-pointer grid-cols-[36px_56px_1fr_20px_1fr_minmax(0,0.8fr)] items-center gap-3 border-b border-line-soft px-4 py-2 text-[13px] last:border-b-0 hover:bg-raised',
+                    !on && 'opacity-55',
+                  )}
+                >
+                  <Checkbox
+                    checked={on}
+                    onCheckedChange={() => toggle(c.file_id)}
+                    aria-label={`Change ${c.original_name}`}
+                    className="data-checked:border-ok data-checked:bg-ok"
+                  />
+                  <Thumb path={c.from} hash={c.hash} className="h-9 w-14 rounded-md" />
+                  <span className="truncate text-dim">{c.original_name}</span>
+                  <ArrowRight size={14} className="text-faint" />
+                  <span className={cx('truncate', c.uncertain ? 'text-warn' : 'text-ok', !on && 'line-through')}>{c.proposed_name}</span>
+                  <span className={cx('truncate', c.uncertain ? 'text-warn' : 'text-accent')}>{c.folder}/</span>
+                </label>
+              </Tip>
             );
           })}
         </div>
@@ -189,9 +207,6 @@ export function OrganizeScreen() {
   const [reviewing, setReviewing] = useState(false);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [applying, setApplying] = useState(false);
-  const [done, setDone] = useState<{ organized: number } | null>(null);
-  const [undoing, setUndoing] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
   const [options, setOptions] = useState<Required<PlanOptions>>(loadOptions);
 
   const load = useCallback(async () => {
@@ -214,7 +229,10 @@ export function OrganizeScreen() {
     let alive = true;
     api
       .plan(folder, options)
-      .then((p) => alive && setPlan(p), (e: unknown) => alive && setError(errorText(e)))
+      .then(
+        (p) => alive && setPlan(p),
+        (e: unknown) => alive && setError(errorText(e)),
+      )
       .finally(() => alive && setLoading(false));
     return () => {
       alive = false;
@@ -225,7 +243,6 @@ export function OrganizeScreen() {
     saveOptions(o);
     setLoading(true);
     setError(null);
-    setNote(null);
     setOptions(o);
   };
 
@@ -236,8 +253,11 @@ export function OrganizeScreen() {
     setApplying(true);
     try {
       const r = await api.apply(confirm.changes);
-      setDone(r);
-      setNote(null);
+      toast.success(`Organized ${plural(r.organized, 'file')}`, {
+        description: 'Every change can be undone.',
+        action: { label: 'Undo', onClick: () => void undo() },
+        duration: 15000,
+      });
       setConfirm(null);
       setReviewing(false);
       await load();
@@ -250,33 +270,31 @@ export function OrganizeScreen() {
     }
   };
 
-  const undo = async () => {
-    setUndoing(true);
+  async function undo() {
+    const id = toast.loading('Undoing…');
     try {
       const r = await api.undo();
-      setDone(null);
-      setNote(`Restored ${plural(r.restored, 'file')} to their original names and folders.`);
+      toast.success(`Restored ${plural(r.restored, 'file')}`, { id, description: 'Back to their original names and folders.' });
       await load();
     } catch (e) {
-      setError(errorText(e));
+      toast.error("Couldn't undo", { id, description: errorText(e) });
     } finally {
-      setUndoing(false);
       void refreshOverview();
     }
-  };
+  }
 
   const exportPlan = async () => {
     if (!plan) return;
     try {
       const path = await api.exportPlan(plan.changes, plan.root_name);
-      if (path) setNote(`Plan exported to ${path}`);
+      if (path) toast.success('Plan exported', { description: path });
     } catch (e) {
       setError(errorText(e));
     }
   };
 
   return (
-    <div className="animate-in">
+    <div className="screen-in">
       <Heading icon={Layers} title="Organization plan">
         <Button icon={RefreshCw} onClick={() => void load()} disabled={!folder || analyze.running} busy={loading}>
           Refresh
@@ -298,22 +316,6 @@ export function OrganizeScreen() {
           </Notice>
         </div>
       )}
-      {done && (
-        <div className="animate-in mb-4 flex items-center justify-between gap-4 rounded-xl border border-ok/50 bg-panel px-4 py-3">
-          <div className="flex items-center gap-2 font-semibold text-ok">
-            <CircleCheck size={18} /> Organized {plural(done.organized, 'file')}.
-          </div>
-          <Button icon={Undo2} onClick={() => void undo()} busy={undoing}>
-            Undo
-          </Button>
-        </div>
-      )}
-      {note && (
-        <div className="mb-4">
-          <Notice tone="info" title={note} />
-        </div>
-      )}
-
       {!folder && <Panel className="px-6 py-10 text-center text-dim">Choose a folder to plan its organization.</Panel>}
       {folder && loading && !plan && <Panel className="animate-pulse px-6 py-10 text-center text-dim">Building plan…</Panel>}
 
@@ -332,7 +334,12 @@ export function OrganizeScreen() {
       )}
 
       {plan && plan.analyzed > 0 && reviewing && (
-        <Review key={plan.changes.length + options.layout + options.naming} plan={plan} onBack={() => setReviewing(false)} onApply={(changes) => setConfirm({ changes, label: 'Apply selected changes' })} />
+        <Review
+          key={plan.changes.length + options.layout + options.naming}
+          plan={plan}
+          onBack={() => setReviewing(false)}
+          onApply={(changes) => setConfirm({ changes, label: 'Apply selected changes' })}
+        />
       )}
 
       {plan && plan.analyzed > 0 && !reviewing && (
@@ -389,7 +396,10 @@ export function OrganizeScreen() {
                 </div>
                 <div className="min-w-0 p-5">
                   <SectionLabel className="mb-3">
-                    PREVIEW <span className="font-normal text-faint">(first {Math.min(5, plan.changes.length)} of {plan.changes.length})</span>
+                    PREVIEW{' '}
+                    <span className="font-normal text-faint">
+                      (first {Math.min(5, plan.changes.length)} of {plan.changes.length})
+                    </span>
                   </SectionLabel>
                   <div className="grid grid-cols-[minmax(0,1fr)_18px_minmax(0,1.3fr)] gap-x-3 gap-y-2 text-[13px]">
                     <span className="border-b border-line-soft pb-1.5 text-dim">Original</span>
@@ -397,13 +407,11 @@ export function OrganizeScreen() {
                     <span className="border-b border-line-soft pb-1.5 text-dim">Proposed</span>
                     {plan.changes.slice(0, 5).map((c) => (
                       <div key={c.file_id + c.from} className="contents">
-                        <span className="truncate" title={c.original_name}>
-                          {c.original_name}
-                        </span>
+                        <span className="truncate">{c.original_name}</span>
                         <ArrowRight size={14} className="mt-0.5 text-faint" />
-                        <span className={cx('truncate', c.uncertain ? 'text-warn' : 'text-ok')} title={`${c.folder}/${c.proposed_name}`}>
-                          {c.proposed_name}
-                        </span>
+                        <Tip content={`${c.folder}/${c.proposed_name}`}>
+                          <span className={cx('truncate', c.uncertain ? 'text-warn' : 'text-ok')}>{c.proposed_name}</span>
+                        </Tip>
                       </div>
                     ))}
                   </div>
@@ -418,7 +426,12 @@ export function OrganizeScreen() {
                   detail={plural(plan.changes.length, 'file')}
                   onClick={() => setConfirm({ changes: plan.changes, label: 'Apply all suggested changes' })}
                 />
-                <ActionRow icon={ListChecks} label="Review individually" detail="Pick which files to change" onClick={() => setReviewing(true)} />
+                <ActionRow
+                  icon={ListChecks}
+                  label="Review individually"
+                  detail="Pick which files to change"
+                  onClick={() => setReviewing(true)}
+                />
                 {plan.review > 0 && (
                   <ActionRow
                     icon={Ban}
@@ -435,7 +448,7 @@ export function OrganizeScreen() {
         </div>
       )}
 
-      {confirm && <ConfirmDialog c={confirm} busy={applying} onCancel={() => setConfirm(null)} onConfirm={() => void apply()} />}
+      <ConfirmDialog c={confirm} busy={applying} onCancel={() => setConfirm(null)} onConfirm={() => void apply()} />
     </div>
   );
 }

@@ -1,4 +1,9 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "./shadcn.css";
+
+/* Zorter is always dark; shadcn components style themselves with dark: */
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --color-bg: #0a0e1a;
@@ -21,7 +26,73 @@
   --font-sans: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 
+/* shadcn/ui tokens, mapped onto the Zorter palette above. shadcn's own
+   "accent" (a hover background) is deliberately not mapped: in Zorter,
+   accent is the brand cyan. */
+:root {
+  --radius: 0.625rem;
+  --background: var(--color-bg);
+  --foreground: var(--color-text);
+  --card: var(--color-panel);
+  --card-foreground: var(--color-text);
+  --popover: var(--color-raised);
+  --popover-foreground: var(--color-text);
+  --primary: var(--color-accent);
+  --primary-foreground: var(--color-bg);
+  --secondary: var(--color-raised);
+  --secondary-foreground: var(--color-text);
+  --muted: var(--color-raised);
+  --muted-foreground: var(--color-dim);
+  --destructive: var(--color-bad);
+  --border: var(--color-line);
+  --input: var(--color-line);
+  --ring: var(--color-accent);
+  /* Chart series: distinct hues that stay readable on the dark panels. */
+  --chart-1: #22d3ee;
+  --chart-2: #a78bfa;
+  --chart-3: #4ade80;
+  --chart-4: #fbbf24;
+  --chart-5: #f472b6;
+  --chart-6: #60a5fa;
+  --chart-7: #fb923c;
+  --chart-8: #2dd4bf;
+  --chart-rest: #3b4256;
+}
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+}
+
 @layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-line);
+  }
   html,
   body,
   #root {
@@ -72,7 +143,7 @@
     transform: none;
   }
 }
-.animate-in {
+.screen-in {
   animation: fade-in 180ms ease-out;
 }
 

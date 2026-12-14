@@ -1,8 +1,12 @@
-import { createElement, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
-import { LoaderCircle, type LucideIcon } from 'lucide-react';
+import { createElement, useEffect, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react';
+import { CircleAlert, CircleCheck, Info, LoaderCircle, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { api } from '../lib/api';
 import { cx } from '../lib/cx';
 import { fileIcon, kindOfPath } from '../lib/kinds';
+import { Alert, AlertDescription, AlertTitle } from './ui/alert';
+import { Badge as UiBadge } from './ui/badge';
+import { Button as UiButton } from './ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
 /** Nested-diamond brand mark. */
 export function Logo({ size = 28 }: { size?: number }) {
@@ -116,60 +120,74 @@ export function SegmentBar({
   );
 }
 
+const BUTTON_LOOK = {
+  primary: 'bg-accent text-bg hover:bg-accent/85',
+  success: 'bg-ok text-bg hover:bg-ok/85',
+  danger: 'border-bad/50 bg-transparent text-bad hover:bg-bad/10',
+  ghost: 'border-line bg-transparent text-text hover:border-accent/60 hover:bg-raised',
+} as const;
+
+/** shadcn Button with Zorter's variants, a leading icon and a busy spinner. */
 export function Button({
   variant = 'ghost',
   icon: Icon,
   busy,
   children,
   className,
+  disabled,
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: 'primary' | 'ghost' | 'danger' | 'success';
+}: Omit<ComponentProps<typeof UiButton>, 'variant'> & {
+  variant?: keyof typeof BUTTON_LOOK;
   icon?: LucideIcon;
   busy?: boolean;
 }) {
   return (
-    <button
+    <UiButton
       {...rest}
-      disabled={rest.disabled || busy}
-      className={cx(
-        'inline-flex h-9 items-center justify-center gap-2 rounded-lg px-3.5 text-[13px] font-medium transition-colors',
-        'disabled:cursor-not-allowed disabled:opacity-50',
-        variant === 'primary' && 'bg-accent text-bg hover:bg-accent/85',
-        variant === 'success' && 'bg-ok text-bg hover:bg-ok/85',
-        variant === 'danger' && 'border border-bad/50 text-bad hover:bg-bad/10',
-        variant === 'ghost' && 'border border-line text-text hover:border-accent/60 hover:bg-raised',
-        className,
-      )}
+      disabled={disabled || busy}
+      className={cx('h-9 gap-2 px-3.5 text-[13px]', BUTTON_LOOK[variant], className)}
     >
       {busy ? <LoaderCircle size={15} className="animate-spin" /> : Icon && <Icon size={15} />}
       {children}
-    </button>
+    </UiButton>
   );
 }
 
+const CHIP_TEXT: Record<Tone, string> = { ok: 'text-ok', warn: 'text-warn', bad: 'text-bad', info: 'text-accent', muted: 'text-dim' };
+
 export function Chip({ icon: Icon, tone, children }: { icon?: LucideIcon; tone: Tone; children: ReactNode }) {
   return (
-    <span className={cx('inline-flex items-center gap-2 rounded-lg border border-line bg-raised px-3 py-1.5', toneText[tone])}>
-      {Icon && <Icon size={15} />}
+    <UiBadge variant="outline" className={cx('h-auto gap-2 rounded-lg border-line bg-raised px-3 py-1.5 text-[13px] font-normal', CHIP_TEXT[tone])}>
+      {Icon && <Icon className="size-[15px]!" />}
       <span className="text-text">{children}</span>
-    </span>
+    </UiBadge>
   );
 }
 
 export function Tag({ children }: { children: ReactNode }) {
   return (
-    <span className="rounded-md border border-teal/40 bg-teal/10 px-2 py-0.5 text-[12px] text-teal">#{children}</span>
+    <UiBadge variant="outline" className="h-auto rounded-md border-teal/40 bg-teal/10 px-2 py-0.5 text-[12px] font-normal text-teal">
+      #{children}
+    </UiBadge>
   );
 }
 
-export function Notice({ tone, title, children }: { tone: 'bad' | 'warn' | 'ok' | 'info'; title: string; children?: ReactNode }) {
-  const border = { bad: 'border-bad/50', warn: 'border-warn/50', ok: 'border-ok/50', info: 'border-accent/50' }[tone];
+const NOTICE = {
+  bad: { border: 'border-bad/50', icon: CircleAlert },
+  warn: { border: 'border-warn/50', icon: TriangleAlert },
+  ok: { border: 'border-ok/50', icon: CircleCheck },
+  info: { border: 'border-accent/50', icon: Info },
+} as const;
+
+/** shadcn Alert in Zorter's tones. */
+export function Notice({ tone, title, children }: { tone: keyof typeof NOTICE; title: string; children?: ReactNode }) {
+  const { border, icon: Icon } = NOTICE[tone];
   return (
-    <div className={cx('animate-in rounded-xl border bg-panel px-4 py-3', border)}>
-      <div className={cx('font-semibold', toneText[tone])}>{title}</div>
-      {children && <div className="mt-1 text-[13px] text-dim">{children}</div>}
-    </div>
+    <Alert className={cx('screen-in rounded-xl bg-panel px-4 py-3', border)}>
+      <Icon className={toneText[tone]} />
+      <AlertTitle className={cx('font-semibold', toneText[tone])}>{title}</AlertTitle>
+      {children && <AlertDescription className="text-[13px] text-dim">{children}</AlertDescription>}
+    </Alert>
   );
 }
 
@@ -215,5 +233,26 @@ export function Thumb({ path, hash, className }: { path: string; hash: string; c
         </div>
       )}
     </div>
+  );
+}
+
+/** Hover tooltip around a single focusable or hoverable element. */
+export function Tip({
+  content,
+  children,
+  side = 'top',
+}: {
+  content: ReactNode;
+  children: ReactElement;
+  side?: 'top' | 'bottom' | 'left' | 'right';
+}) {
+  if (!content) return children;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent side={side} sideOffset={4} className="block">
+        {content}
+      </TooltipContent>
+    </Tooltip>
   );
 }

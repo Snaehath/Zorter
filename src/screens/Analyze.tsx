@@ -1,20 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import {
-  ArrowRight,
-  Box,
-  CircleCheck,
-  CircleX,
-  Clock,
-  Cpu,
-  File,
-  FileText,
-  Play,
-  RotateCcw,
-  Sparkles,
-  Square,
-  Square as SquareIcon,
-  SquareCheck,
-} from 'lucide-react';
+import { ArrowRight, Box, CircleCheck, CircleX, Clock, Cpu, File, FileText, Play, RotateCcw, Sparkles, Square } from 'lucide-react';
 import { useStore } from '../lib/storeContext';
 import { duration, plural } from '../lib/format';
 import { api, errorText } from '../lib/api';
@@ -22,7 +7,8 @@ import { estimateFor } from '../lib/estimate';
 import type { AnalyzeFileEvent, AnalyzePreview, FileKind } from '../lib/types';
 import { KINDS, loadKinds, saveKinds } from '../lib/kinds';
 import { FolderBar } from '../components/FolderBar';
-import { Button, Heading, Notice, Panel, SegmentBar, Tag, Thumb } from '../components/ui';
+import { Button, Heading, Notice, Panel, SegmentBar, Tag, Thumb, Tip } from '../components/kit';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cx } from '../lib/cx';
 
 function useNow(active: boolean) {
@@ -39,9 +25,9 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid grid-cols-[100px_1fr] gap-2 text-[13px]">
       <span className="text-dim">{label}</span>
-      <span className="truncate text-text" title={typeof children === 'string' ? children : undefined}>
-        {children || '—'}
-      </span>
+      <Tip content={typeof children === 'string' && children.length > 24 ? children : null}>
+        <span className="truncate text-text">{children || '—'}</span>
+      </Tip>
     </div>
   );
 }
@@ -50,7 +36,7 @@ function CurrentFile({ e }: { e: AnalyzeFileEvent }) {
   const a = e.analysis!;
   const tags = [...a.tags, ...a.subject].filter((t, i, all) => t && all.indexOf(t) === i).slice(0, 8);
   return (
-    <Panel className="animate-in p-5">
+    <Panel className="screen-in p-5">
       <div className="flex gap-6">
         <Thumb key={e.file_id} path={e.path} hash={e.hash} className="h-[170px] w-[240px] shrink-0" />
         <div className="min-w-0 flex-1">
@@ -60,9 +46,7 @@ function CurrentFile({ e }: { e: AnalyzeFileEvent }) {
               ({e.index} / {e.total})
             </span>
           </div>
-          <div className="mt-0.5 truncate text-[15px] font-semibold" title={e.name}>
-            {e.name}
-          </div>
+          <div className="mt-0.5 truncate text-[15px] font-semibold">{e.name}</div>
 
           <div className="mt-3 text-[12px] font-semibold text-purple">Description</div>
           <p className="mt-0.5 line-clamp-3 text-[13px] leading-relaxed">{a.description}</p>
@@ -112,22 +96,20 @@ function FeedRow({ e }: { e: AnalyzeFileEvent }) {
   return (
     <div className="flex items-center gap-3 border-b border-line-soft px-4 py-2 text-[13px] last:border-b-0">
       <Thumb path={e.path} hash={e.hash} className="h-8 w-11 shrink-0 rounded-md" />
-      <span className="w-[32%] truncate text-dim" title={e.name}>
-        {e.name}
-      </span>
+      <Tip content={e.name}>
+        <span className="w-[32%] truncate text-dim">{e.name}</span>
+      </Tip>
       {e.error ? (
         <span className="flex min-w-0 flex-1 items-center gap-2 text-bad">
           <CircleX size={14} className="shrink-0" />
-          <span className="truncate" title={e.error}>
-            {e.error}
-          </span>
+          <Tip content={e.error}>
+            <span className="truncate">{e.error}</span>
+          </Tip>
         </span>
       ) : (
         <>
           <ArrowRight size={14} className="shrink-0 text-faint" />
-          <span className="min-w-0 flex-1 truncate text-ok" title={e.proposed_name ?? ''}>
-            {e.proposed_name}
-          </span>
+          <span className="min-w-0 flex-1 truncate text-ok">{e.proposed_name}</span>
           <span className="max-w-[28%] truncate text-accent">
             {e.analysis?.category} / {e.analysis?.subcategory}
           </span>
@@ -162,8 +144,7 @@ function StartPanel({
   if (present.length === 0) {
     return <Panel className="mb-5 px-5 py-4 text-[13px] text-dim">This folder has no files to analyze.</Panel>;
   }
-  const toggle = (kind: FileKind) => {
-    const next = chosen.includes(kind) ? chosen.filter((k) => k !== kind) : [...chosen, kind];
+  const choose = (next: FileKind[]) => {
     setChosen(next);
     saveKinds(next);
   };
@@ -172,41 +153,40 @@ function StartPanel({
   const total = selected.reduce((n, k) => n + k.total, 0);
   const analyzed = selected.reduce((n, k) => n + k.analyzed, 0);
   const remaining = total - analyzed;
-  const estimate = (all: boolean) =>
-    estimateFor(Object.fromEntries(selected.map((k) => [k.kind, all ? k.total : k.total - k.analyzed])));
+  const estimate = (all: boolean) => estimateFor(Object.fromEntries(selected.map((k) => [k.kind, all ? k.total : k.total - k.analyzed])));
   const label = (text: string, all: boolean) => {
     const e = estimate(all);
     return e ? `${text} · ${e}` : text;
   };
 
   return (
-    <Panel className="animate-in mb-5 px-5 py-4">
-      <div className="mb-4 flex flex-wrap gap-2">
+    <Panel className="screen-in mb-5 px-5 py-4">
+      <ToggleGroup
+        type="multiple"
+        variant="outline"
+        value={chosen}
+        onValueChange={(v) => choose(v as FileKind[])}
+        className="mb-4 flex-wrap"
+        aria-label="Kinds of files to analyze"
+      >
         {present.map((k) => {
           const info = KINDS.find((i) => i.kind === k.kind)!;
-          const on = chosen.includes(k.kind);
           return (
-            <button
-              key={k.kind}
-              type="button"
-              onClick={() => toggle(k.kind)}
-              title={info.hint}
-              aria-pressed={on}
-              className={cx(
-                'flex items-center gap-2 rounded-lg border px-3 py-1.5 text-[13px] transition-colors',
-                on ? 'border-accent/60 bg-accent/10 text-text' : 'border-line bg-raised text-faint hover:text-dim',
-              )}
-            >
-              {on ? <SquareCheck size={15} className="text-accent" /> : <SquareIcon size={15} />}
-              <info.icon size={15} className={on ? 'text-accent' : ''} />
-              {info.label}
-              <span className="text-faint">
-                {k.analyzed.toLocaleString()}/{k.total.toLocaleString()}
-              </span>
-            </button>
+            <Tip key={k.kind} content={info.hint}>
+              <ToggleGroupItem
+                value={k.kind}
+                className="h-auto gap-2 px-3 py-1.5 text-[13px] text-faint"
+              >
+                <info.icon size={15} className={chosen.includes(k.kind) ? 'text-accent' : ''} />
+                {info.label}
+                <span className="text-faint">
+                  {k.analyzed.toLocaleString()}/{k.total.toLocaleString()}
+                </span>
+              </ToggleGroupItem>
+            </Tip>
           );
         })}
-      </div>
+      </ToggleGroup>
 
       {selected.length === 0 ? (
         <div className="text-[13px] text-dim">Pick at least one kind of file above.</div>
@@ -281,7 +261,7 @@ export function AnalyzeScreen() {
   const hasRun = s.running || s.summary || s.error || s.feed.length > 0;
 
   return (
-    <div className="animate-in">
+    <div className="screen-in">
       <Heading icon={Sparkles} title="AI Analysis" />
 
       <FolderBar disabled={s.running}>
@@ -292,18 +272,16 @@ export function AnalyzeScreen() {
         )}
       </FolderBar>
 
-      {folder && !s.running && (
-        <StartPanel key={folder} preview={current} onStart={(force, kinds) => void startAnalyze(force, kinds)} />
-      )}
+      {folder && !s.running && <StartPanel key={folder} preview={current} onStart={(force, kinds) => void startAnalyze(force, kinds)} />}
 
       <Panel className="mb-5 grid grid-cols-2 divide-x divide-line-soft px-1 py-3 text-[13px]">
         <div className="space-y-1.5 px-5">
           <div className="flex items-center gap-2.5">
             <Box size={15} className="text-dim" />
             <span className="text-dim">Models:</span>
-            <span className="truncate font-semibold" title="Vision · Documents">
-              {modelNames || '—'}
-            </span>
+            <Tip content="Vision model · Documents model">
+              <span className="truncate font-semibold">{modelNames || '—'}</span>
+            </Tip>
           </div>
           <div className="flex items-center gap-2.5">
             <File size={15} className="text-dim" />
@@ -339,10 +317,7 @@ export function AnalyzeScreen() {
       {s.running && !s.started && (
         <Panel className="mb-5 px-6 py-5">
           <div className="mb-2 text-dim">Indexing folder…</div>
-          <SegmentBar
-            value={s.indexing && s.indexing.total ? s.indexing.current / s.indexing.total : 0}
-            indeterminate={!s.indexing}
-          />
+          <SegmentBar value={s.indexing && s.indexing.total ? s.indexing.current / s.indexing.total : 0} indeterminate={!s.indexing} />
         </Panel>
       )}
 

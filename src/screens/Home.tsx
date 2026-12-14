@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ChevronRight, Cpu, Database, Eye, Layers, Sparkles, FolderSearch, Search, Activity, Box, FileText, type LucideIcon } from 'lucide-react';
+import { ChevronRight, CircleAlert, HardDrive, Layers, Sparkles, FolderSearch, Search, type LucideIcon } from 'lucide-react';
 import { useStore, type Screen } from '../lib/storeContext';
-import { Badge, Kbd, Logo, Panel, type Tone } from '../components/ui';
+import { Kbd, Logo } from '../components/kit';
 import { cx } from '../lib/cx';
 
 const ACTIONS: { id: Screen; label: string; hint: string; icon: LucideIcon }[] = [
@@ -9,7 +9,7 @@ const ACTIONS: { id: Screen; label: string; hint: string; icon: LucideIcon }[] =
   { id: 'analyze', label: 'Analyze files with AI', hint: 'Describe, tag and name files', icon: Sparkles },
   { id: 'organize', label: 'Organize (rename & categorize)', hint: 'Review and apply the plan', icon: Layers },
   { id: 'search', label: 'Search files (semantic)', hint: 'Find files by meaning', icon: Search },
-  { id: 'status', label: 'View status', hint: 'Models, index and history', icon: Activity },
+  { id: 'storage', label: 'Free up disk space', hint: 'See what fills your drives', icon: HardDrive },
 ];
 
 export function HomeScreen() {
@@ -29,33 +29,19 @@ export function HomeScreen() {
     return () => window.removeEventListener('keydown', onKey);
   }, [active, go]);
 
-  const vision = overview?.models.find((m) => m.kind === 'Vision');
-  const docs = overview?.models.find((m) => m.kind === 'Documents');
-  const embed = overview?.models.find((m) => m.kind === 'Embedding');
-  const modelBadge = (installed: boolean | undefined): [Tone, string] =>
-    !overview ? ['muted', 'Checking'] : !overview.online ? ['bad', 'Offline'] : installed ? ['ok', 'Ready'] : ['warn', 'Missing'];
-
-  const rows: { icon: LucideIcon; label: string; value: string; badge: [Tone, string] }[] = [
-    {
-      icon: Cpu,
-      label: 'Runtime',
-      value: 'Ollama',
-      badge: !overview ? ['muted', 'Checking'] : overview.online ? ['ok', 'Online'] : ['bad', 'Offline'],
-    },
-    { icon: Eye, label: 'Vision', value: vision?.name ?? '—', badge: modelBadge(vision?.installed) },
-    { icon: FileText, label: 'Documents', value: docs?.name ?? '—', badge: modelBadge(docs?.installed) },
-    { icon: Box, label: 'Embedding', value: embed?.name ?? '—', badge: modelBadge(embed?.installed) },
-    {
-      icon: Database,
-      label: 'Storage',
-      value: overview ? `JSON · ${overview.files.toLocaleString()} files` : 'JSON',
-      badge: ['ok', 'Ready'],
-    },
-  ];
+  // Only speak up when something needs fixing; the details live on the Status screen.
+  const missing = overview?.models.filter((m) => !m.installed).map((m) => m.name) ?? [];
+  const problem = !overview
+    ? null
+    : !overview.online
+      ? "Ollama isn't running — start it to analyze and search."
+      : missing.length
+        ? `Missing model${missing.length > 1 ? 's' : ''}: ${missing.join(', ')}`
+        : null;
 
   return (
-    <div className="animate-in mx-auto max-w-[720px] pt-4">
-      <div className="mb-8 flex items-start justify-between">
+    <div className="screen-in mx-auto max-w-[720px] pt-4">
+      <div className="mb-10 flex items-start justify-between">
         <div className="flex items-center gap-5">
           <Logo size={56} />
           <div>
@@ -69,23 +55,15 @@ export function HomeScreen() {
         <span className="pt-2 text-[13px] text-faint">v{overview?.version ?? ''}</span>
       </div>
 
-      <Panel className="mb-6 px-5 py-4">
-        <div className="space-y-2.5">
-          {rows.map(({ icon: Icon, label, value, badge }) => (
-            <div key={label} className="grid grid-cols-[22px_110px_1fr_auto] items-center gap-2 text-[14px]">
-              <Icon size={16} className="text-dim" />
-              <span className="text-dim">{label}</span>
-              <span className="truncate">{value}</span>
-              <Badge tone={badge[0]}>{badge[1]}</Badge>
-            </div>
-          ))}
-        </div>
-      </Panel>
-
-      {overview && !overview.online && (
-        <div className="mb-5 rounded-lg border border-bad/40 bg-bad/5 px-4 py-2.5 text-[13px] text-dim">
-          Ollama isn't running. Start it (run <span className="text-text">ollama serve</span>) to analyze and search.
-        </div>
+      {problem && (
+        <button
+          onClick={() => go('status')}
+          className="mb-5 flex w-full items-center gap-2.5 rounded-lg border border-warn/40 bg-warn/5 px-4 py-2.5 text-left text-[13px] text-dim hover:border-warn/70"
+        >
+          <CircleAlert size={16} className="shrink-0 text-warn" />
+          <span className="flex-1">{problem}</span>
+          <span className="text-[12px] text-faint">Status →</span>
+        </button>
       )}
 
       <nav className="space-y-1" aria-label="Actions">

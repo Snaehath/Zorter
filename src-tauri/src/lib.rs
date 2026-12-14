@@ -4,6 +4,7 @@ pub mod core;
 pub mod filesystem;
 pub mod organization;
 pub mod search;
+pub mod space;
 pub mod storage;
 
 #[cfg(test)]
@@ -37,6 +38,14 @@ pub fn run() {
             commands::organize::export_plan,
             commands::organize::undo_last,
             commands::search::search_files,
+            commands::space::space_drives,
+            commands::space::space_scan,
+            commands::space::space_cancel,
+            commands::space::space_folder,
+            commands::space::space_large_files,
+            commands::space::space_duplicates,
+            commands::space::space_recycle,
+            commands::space::space_restore,
         ])
         .run(tauri::generate_context!())
         .expect("error while running zorter application");

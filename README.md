@@ -28,6 +28,14 @@ into folders and makes them searchable by meaning. Nothing is uploaded anywhere.
   Pick which kinds to include before each run. Zorter shows how many files are already done and offers to analyze only the remaining ones (with a time estimate) or re-analyze everything. While the model works on one file, the next ones are already being decoded or read in the background. Stop at any time; finished results are kept.
 - **Organize** your way with a reviewable plan: choose the folder structure (or no new folders at all), the naming style (or keep the original names), and what happens to files that weren't analyzed. Then apply all, review file-by-file, exclude uncertain files, or export the plan as JSON. Moves never overwrite anything, a failure part-way rolls the whole batch back, and every organization can be undone.
 - **Search** by meaning ("dark cyberpunk city wallpapers") using local embeddings, with keyword fallback when the search index isn't available.
+- **Storage** shows where the space on a drive or folder has gone, and what can safely go:
+  - **Insights** recognize space that is rebuilt or downloaded again on demand (package manager caches, `node_modules`, Rust `target` folders, Python virtual environments, web build caches, temp files, crash dumps) and space that needs a decision (old installers and archives in Downloads, large files untouched for a year). Each insight is rated *Safe to remove*, *Review first* or *Explained*. System space such as `Windows.old`, the page file, local AI models, VM disks and browser caches is explained, with how to reclaim it, but never touched.
+  - **Folders**: a size map and a sortable table you can drill into.
+  - **Breakdown** of the space by file type and by how long ago files changed.
+  - **Large files** over 50 MB, with a filter.
+  - **Duplicates**: byte-identical copies of your own files (hard links don't count).
+
+  Scanning is read-only and takes seconds to a couple of minutes for a whole drive. Cleaning only ever moves items to the Recycle Bin, with Undo. Windows, program folders, your profile folders and system files are refused outright.
 - **Status** of the models, index, storage and operation history. Switch models here: the vision model (MiniCPM-V 4.6 by default, Ministral 3 as backup) and the document model (Ministral 3 by default, Qwen 3.5 or Granite 4.2 as alternatives).
 
 | AI analysis | Organization plan | Semantic search |
@@ -58,7 +66,7 @@ Download an installer from the [Releases](../../releases) page (or [build one](#
 | `Zorter_<version>_x64-setup.exe` | Recommended. Installs for your account only, no admin prompt. |
 | `Zorter_<version>_x64_en-US.msi` | Installing machine-wide or deploying with Group Policy / Intune. |
 
-Open **Zorter** from the Start menu. The usual flow is **Scan → Analyze → Organize**.
+Open **Zorter** from the Start menu. The usual flow is **Scan → Analyze → Organize**. To free up disk space, open **Storage** and pick a drive.
 
 ## Organize options
 
@@ -83,8 +91,8 @@ Some useful combinations:
 │                                                                                │
 │   React UI (WebView2)          Tauri IPC            Rust core                  │
 │   Home · Scan · Analyze   ──── commands ────►   scan / analyze / organize      │
-│   Organize · Search       ◄──── events ─────    search / undo                  │
-│   Status                                              │                        │
+│   Organize · Search       ◄──── events ─────    search / undo / storage        │
+│   Storage · Status                                    │                        │
 │                                                       ├─► Filesystem: walk,    │
 │                                                       │   BLAKE3, thumbnails,  │
 │                                                       │   journaled moves      │
@@ -125,6 +133,24 @@ cargo test --manifest-path src-tauri/Cargo.toml  # Rust tests
 npx tsc -b && npm run lint                       # type-check and lint the UI
 ```
 
+### UI components and charts
+
+The UI uses [shadcn/ui](https://ui.shadcn.com) (Radix primitives, `radix-nova` style) and
+[Recharts](https://recharts.org) through shadcn's chart wrapper. Add a component with:
+
+```bash
+npx shadcn@latest add <component>
+```
+
+Then check the new file in `src/components/ui/`:
+
+- Imports must use `@/lib/utils`. The CLI sometimes writes `"cn"` instead, and installs an unrelated `cn` package.
+- Don't keep `next-themes`: the app is always dark (`class="dark"` on `<html>`).
+- shadcn's `accent` colour (a hover background) isn't mapped; in Zorter `accent` is the brand cyan, so use `raised` for hover backgrounds.
+
+Theme tokens are bridged to the shadcn names in `src/index.css`. The custom variants the
+components need (`data-open:`, `data-active:` …) live in `src/shadcn.css`.
+
 ### Build the installers
 
 ```bash
@@ -151,8 +177,9 @@ To change the app icon, edit `src-tauri/icons/app-icon.svg` and run `npx tauri i
 
 ```text
 src/                     React UI
-  screens/               Home, Scan, Analyze, Organize, Search, Status
-  components/            Shared UI (panels, badges, progress bars, thumbnails)
+  screens/               Home, Scan, Analyze, Organize, Search, Storage, Status
+  components/            Shared UI: kit.tsx (panels, badges, buttons, Tip), SpaceCharts.tsx
+  components/ui/         shadcn/ui components (generated, then owned and edited here)
   lib/                   API bindings, types, app state, formatting
 src-tauri/
   src/commands/          Tauri commands, one module per screen
@@ -160,6 +187,7 @@ src-tauri/
   src/filesystem/        Scanning, hashing, thumbnails, journaled file operations
   src/organization/      Naming rules, folder planning, duplicates
   src/search/            Vector ranking and keyword fallback
+  src/space/             Storage scan, cleanup insights, protected paths, duplicates
   src/storage/           JSON repository with atomic writes and recovery
   tauri.conf.json        Window, security policy and installer settings
 ```

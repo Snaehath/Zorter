@@ -1,10 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { toast } from 'sonner';
 import { Activity, Box, CircleCheck, Clock, Cpu, Database, Eye, FileText, RefreshCw, Undo2, type LucideIcon } from 'lucide-react';
 import { api, errorText } from '../lib/api';
 import { useStore } from '../lib/storeContext';
 import type { ModelStatus } from '../lib/types';
 import { bytes, plural, relativeTime } from '../lib/format';
-import { Badge, Button, Heading, Notice, Panel, SectionLabel } from '../components/ui';
+import { Badge, Button, Heading, Notice, Panel, SectionLabel, Tip } from '../components/kit';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const COLS = 'grid grid-cols-[150px_minmax(0,1fr)_100px_120px] gap-3 px-5';
 
@@ -24,7 +26,6 @@ export function StatusScreen() {
   const analyzing = analyze.running;
   const [refreshing, setRefreshing] = useState(false);
   const [undoing, setUndoing] = useState(false);
-  const [message, setMessage] = useState<{ tone: 'ok' | 'bad'; text: string } | null>(null);
 
   useEffect(() => {
     void refreshOverview();
@@ -40,9 +41,9 @@ export function StatusScreen() {
     setUndoing(true);
     try {
       const r = await api.undo();
-      setMessage({ tone: 'ok', text: `Restored ${plural(r.restored, 'file')} to their original names and folders.` });
+      toast.success(`Restored ${plural(r.restored, 'file')}`, { description: 'Back to their original names and folders.' });
     } catch (e) {
-      setMessage({ tone: 'bad', text: errorText(e) });
+      toast.error("Couldn't undo", { description: errorText(e) });
     } finally {
       setUndoing(false);
       void refreshOverview();
@@ -55,12 +56,11 @@ export function StatusScreen() {
     setSwitching(true);
     try {
       await api.setModel(isVision ? 'vision' : 'document', model);
-      setMessage({
-        tone: 'ok',
-        text: `Now using ${model} for ${isVision ? 'images' : 'documents'}. Existing results are kept; use “Re-analyze all” to refresh them.`,
+      toast.success(`Now using ${model} for ${isVision ? 'images' : 'documents'}`, {
+        description: 'Existing results are kept; use “Re-analyze all” to refresh them.',
       });
     } catch (e) {
-      setMessage({ tone: 'bad', text: errorText(e) });
+      toast.error("Couldn't switch model", { description: errorText(e) });
     } finally {
       setSwitching(false);
       void refreshOverview();
@@ -70,14 +70,18 @@ export function StatusScreen() {
   const ready = o?.models.filter((m) => m.installed).length ?? 0;
 
   return (
-    <div className="animate-in">
+    <div className="screen-in">
       <Heading icon={Activity} title="Status">
         <Button icon={RefreshCw} onClick={() => void refresh()} busy={refreshing}>
           Refresh
         </Button>
       </Heading>
 
-      {overviewError && <Notice tone="bad" title="Couldn't load status">{overviewError}</Notice>}
+      {overviewError && (
+        <Notice tone="bad" title="Couldn't load status">
+          {overviewError}
+        </Notice>
+      )}
 
       <SectionLabel className="mb-2">MODELS</SectionLabel>
       <Panel className="mb-6 overflow-hidden">
@@ -98,25 +102,38 @@ export function StatusScreen() {
                   {m.kind}
                 </span>
                 {options ? (
-                  <select
-                    value={m.name}
-                    onChange={(e) => void chooseModel(m.kind, e.target.value)}
-                    disabled={switching || analyzing}
-                    title={analyzing ? 'Wait for the current analysis to finish' : `${m.kind} model used for analysis`}
-                    className="w-fit max-w-full cursor-pointer truncate rounded-md border border-line bg-panel px-2.5 py-1 text-[14px] text-text outline-none focus:border-accent disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {options.map((v, i) => (
-                      <option key={v.name} value={v.name}>
-                        {v.name} ({i === 0 ? 'default' : 'alternative'}){o.online && !v.installed ? ' · not installed' : ''}
-                      </option>
-                    ))}
-                  </select>
+                  <Tip content={analyzing ? 'Wait for the current analysis to finish' : null}>
+                    <div className="w-fit max-w-full">
+                      <Select value={m.name} onValueChange={(v) => void chooseModel(m.kind, v)} disabled={switching || analyzing}>
+                        <SelectTrigger className="max-w-full border-line text-[14px]" aria-label={`${m.kind} model`}>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {options.map((v, i) => (
+                            <SelectItem key={v.name} value={v.name} className="text-[13px]">
+                              {v.name}
+                              <span className="text-faint">
+                                {i === 0 ? 'default' : 'alternative'}
+                                {o.online && !v.installed ? ' · not installed' : ''}
+                              </span>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </Tip>
                 ) : (
                   <span className="truncate">{m.name}</span>
                 )}
                 <span className="text-dim">{m.size_bytes ? bytes(m.size_bytes) : '—'}</span>
                 <span>
-                  {!o.online ? <Badge tone="bad">Offline</Badge> : m.installed ? <Badge tone="ok">Ready</Badge> : <Badge tone="warn">Missing</Badge>}
+                  {!o.online ? (
+                    <Badge tone="bad">Offline</Badge>
+                  ) : m.installed ? (
+                    <Badge tone="ok">Ready</Badge>
+                  ) : (
+                    <Badge tone="warn">Missing</Badge>
+                  )}
                 </span>
               </div>
             );
@@ -145,9 +162,11 @@ export function StatusScreen() {
             </Row>
             <Row icon={Database} label="Storage">
               JSON{' '}
-              <span className="text-dim" title={o.storage_path}>
-                ({bytes(o.storage_bytes)}, {o.storage_path})
-              </span>
+              <Tip content={o.storage_path}>
+                <span className="text-dim">
+                  ({bytes(o.storage_bytes)}, {o.storage_path})
+                </span>
+              </Tip>
             </Row>
             <Row icon={Clock} label="Last scan">
               {relativeTime(o.last_scan)}
@@ -191,11 +210,6 @@ export function StatusScreen() {
           <span className="text-dim">Nothing to undo.</span>
         )}
       </Panel>
-      {message && (
-        <div className="mt-4">
-          <Notice tone={message.tone} title={message.text} />
-        </div>
-      )}
     </div>
   );
 }

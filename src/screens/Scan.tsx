@@ -2,7 +2,7 @@ import { ArrowRight, CircleCheck, Copy, File, FileText, FolderSearch, Image, Plu
 import { useStore } from '../lib/storeContext';
 import { bytes, duration, plural } from '../lib/format';
 import { FolderBar } from '../components/FolderBar';
-import { Badge, Button, Heading, Notice, Panel, SegmentBar } from '../components/ui';
+import { Badge, Button, Heading, Notice, Panel, SegmentBar } from '../components/kit';
 
 function StatRow({ icon: Icon, label, value, tone }: { icon: LucideIcon; label: string; value: number; tone?: string }) {
   return (
@@ -21,7 +21,7 @@ export function ScanScreen() {
   const ratio = r ? 1 : p && p.total > 0 ? p.current / p.total : 0;
 
   return (
-    <div className="animate-in">
+    <div className="screen-in">
       <Heading icon={FolderSearch} title="Scan" />
       <FolderBar disabled={scan.running}>
         <Button variant="primary" icon={FolderSearch} onClick={() => void startScan()} disabled={!folder} busy={scan.running}>
@@ -38,7 +38,7 @@ export function ScanScreen() {
       )}
 
       {(scan.running || r) && (
-        <Panel className="animate-in px-6 py-5">
+        <Panel className="screen-in px-6 py-5">
           <div className="grid grid-cols-[110px_1fr] gap-y-1.5 text-[14px]">
             <span className="text-dim">Directory</span>
             <span className="truncate">{r?.directory ?? folder}</span>

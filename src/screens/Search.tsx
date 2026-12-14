@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Box, ExternalLink, Folder, Images, Search, TriangleExclamationPoint } from 'lucide-react';
 import { api, errorText } from '../lib/api';
 import type { SearchResponse } from '../lib/types';
-import { Button, Heading, Notice, Panel, Thumb } from '../components/ui';
+import { Button, Heading, Notice, Panel, Thumb, Tip } from '../components/kit';
+import { Input } from '@/components/ui/input';
+import { Button as IconButton } from '@/components/ui/button';
 import { cx } from '../lib/cx';
 
 const PAGE = 6;
@@ -39,18 +41,18 @@ export function SearchScreen() {
   };
 
   return (
-    <div className="animate-in">
+    <div className="screen-in">
       <Heading icon={Search} title="Semantic search" />
 
       <form onSubmit={submit} className="mb-5 flex gap-3">
-        <div className="flex flex-1 items-center gap-3 rounded-xl border border-line bg-panel px-4 focus-within:border-accent/70">
-          <Search size={18} className="text-dim" />
-          <input
+        <div className="relative flex-1">
+          <Search size={18} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-dim" />
+          <Input
             ref={input}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Describe what you're looking for, e.g. dark cyberpunk city wallpapers"
-            className="h-12 flex-1 bg-transparent text-[14px] outline-none placeholder:text-faint"
+            className="h-12 rounded-xl border-line bg-panel pl-11 text-[14px] placeholder:text-faint dark:bg-panel"
             aria-label="Search query"
           />
         </div>
@@ -59,7 +61,11 @@ export function SearchScreen() {
         </Button>
       </form>
 
-      {error && <Notice tone="bad" title="Search failed">{error}</Notice>}
+      {error && (
+        <Notice tone="bad" title="Search failed">
+          {error}
+        </Notice>
+      )}
 
       {result && (
         <>
@@ -69,9 +75,12 @@ export function SearchScreen() {
                 <Box size={15} /> Embedding: <span className="text-accent">{result.model}</span>
               </span>
             ) : (
-              <span className="flex items-center gap-2 text-warn" title={result.reason ?? ''}>
-                <TriangleExclamationPoint size={15} /> Keyword match — {result.reason}
-              </span>
+              <Tip content={result.reason}>
+                <span className="flex min-w-0 items-center gap-2 text-warn">
+                  <TriangleExclamationPoint size={15} className="shrink-0" />
+                  <span className="truncate">Keyword match — {result.reason}</span>
+                </span>
+              </Tip>
             )}
             <span className="flex items-center gap-2 text-dim">
               <Images size={15} /> Results:{' '}
@@ -86,14 +95,12 @@ export function SearchScreen() {
           ) : (
             <div className="space-y-3">
               {result.hits.map((h) => (
-                <Panel key={h.path} tone={h.rank === 1 ? 'ok' : 'default'} className="animate-in">
+                <Panel key={h.path} tone={h.rank === 1 ? 'ok' : 'default'} className="screen-in">
                   <div className="flex items-center gap-4 px-4 py-3">
                     <span className="w-7 text-center text-[16px] font-semibold text-dim">{String(h.rank).padStart(2, '0')}</span>
                     <Thumb path={h.path} hash={h.hash} className="h-[68px] w-[110px] shrink-0" />
                     <div className="min-w-0 flex-1">
-                      <div className="truncate font-semibold" title={h.name}>
-                        {h.name}
-                      </div>
+                      <div className="truncate font-semibold">{h.name}</div>
                       <div className="mt-0.5 flex items-center gap-1.5 text-[12px] text-dim">
                         <Folder size={13} /> <span className="truncate">{h.folder}</span>
                       </div>
@@ -110,14 +117,17 @@ export function SearchScreen() {
                         {h.score.toFixed(2)}
                       </div>
                     </div>
-                    <button
-                      onClick={() => void api.reveal(h.path)}
-                      className="rounded-lg p-2 text-dim hover:bg-raised hover:text-text"
-                      title="Show in folder"
-                      aria-label={`Show ${h.name} in folder`}
-                    >
-                      <ExternalLink size={16} />
-                    </button>
+                    <Tip content="Show in folder">
+                      <IconButton
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => void api.reveal(h.path)}
+                        className="text-dim"
+                        aria-label={`Show ${h.name} in folder`}
+                      >
+                        <ExternalLink />
+                      </IconButton>
+                    </Tip>
                   </div>
                 </Panel>
               ))}

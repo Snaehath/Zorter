@@ -4,6 +4,7 @@ pub mod analyze;
 pub mod organize;
 pub mod scan;
 pub mod search;
+pub mod space;
 pub mod system;
 
 use std::path::PathBuf;

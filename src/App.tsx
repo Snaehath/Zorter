@@ -1,7 +1,10 @@
-import { Activity, FolderSearch, House, Layers, Search, Sparkles, type LucideIcon } from 'lucide-react';
+import { lazy, Suspense } from 'react';
+import { Activity, FolderSearch, HardDrive, House, Layers, Search, Sparkles, type LucideIcon } from 'lucide-react';
 import { StoreProvider } from './lib/store';
+import { SpaceProvider } from './lib/space';
+import { useSpace } from './lib/spaceContext';
 import { useStore, type Screen } from './lib/storeContext';
-import { Logo } from './components/ui';
+import { Logo } from './components/kit';
 import { cx } from './lib/cx';
 import { HomeScreen } from './screens/Home';
 import { ScanScreen } from './screens/Scan';
@@ -9,6 +12,10 @@ import { AnalyzeScreen } from './screens/Analyze';
 import { OrganizeScreen } from './screens/Organize';
 import { SearchScreen } from './screens/Search';
 import { StatusScreen } from './screens/Status';
+// Storage pulls in the chart library; load it only when the screen is opened.
+const StorageScreen = lazy(() => import('./screens/Storage').then((m) => ({ default: m.StorageScreen })));
+import { Toaster } from '@/components/ui/sonner';
+import { TooltipProvider } from '@/components/ui/tooltip';
 
 const NAV: { id: Screen; label: string; icon: LucideIcon }[] = [
   { id: 'home', label: 'Home', icon: House },
@@ -16,12 +23,18 @@ const NAV: { id: Screen; label: string; icon: LucideIcon }[] = [
   { id: 'analyze', label: 'Analyze', icon: Sparkles },
   { id: 'organize', label: 'Organize', icon: Layers },
   { id: 'search', label: 'Search', icon: Search },
+  { id: 'storage', label: 'Storage', icon: HardDrive },
   { id: 'status', label: 'Status', icon: Activity },
 ];
 
 function Sidebar() {
   const { screen, go, analyze, scan } = useStore();
-  const busy: Partial<Record<Screen, boolean>> = { analyze: analyze.running, scan: scan.running };
+  const space = useSpace();
+  const busy: Partial<Record<Screen, boolean>> = {
+    analyze: analyze.running,
+    scan: scan.running,
+    storage: space.running,
+  };
   return (
     <aside className="flex w-[212px] shrink-0 flex-col border-r border-line-soft bg-panel/60">
       <div className="flex items-center gap-2.5 px-5 pb-6 pt-6">
@@ -64,6 +77,12 @@ function Current() {
       return <OrganizeScreen key={folder ?? 'none'} />;
     case 'search':
       return <SearchScreen />;
+    case 'storage':
+      return (
+        <Suspense fallback={null}>
+          <StorageScreen />
+        </Suspense>
+      );
     case 'status':
       return <StatusScreen />;
   }
@@ -72,14 +91,19 @@ function Current() {
 export default function App() {
   return (
     <StoreProvider>
-      <div className="flex h-full">
-        <Sidebar />
-        <main className="min-w-0 flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-[1080px] px-8 py-7">
-            <Current />
+      <SpaceProvider>
+        <TooltipProvider delayDuration={150}>
+          <div className="flex h-full">
+            <Sidebar />
+            <main className="min-w-0 flex-1 overflow-y-auto">
+              <div className="mx-auto max-w-[1080px] px-8 py-7">
+                <Current />
+              </div>
+            </main>
           </div>
-        </main>
-      </div>
+          <Toaster position="bottom-right" closeButton />
+        </TooltipProvider>
+      </SpaceProvider>
     </StoreProvider>
   );
 }

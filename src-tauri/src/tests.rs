@@ -528,3 +528,41 @@ fn live_analyzer() {
     }
     fs::remove_dir_all(&dir).unwrap();
 }
+
+/// Read-only scan of a real drive: `cargo test --release live_space_scan -- --ignored --nocapture`
+/// (set ZORTER_SCAN_ROOT to pick the folder; default C:\).
+#[test]
+#[ignore]
+fn live_space_scan() {
+    use crate::space::scan::{scan, ScanProgress};
+    let root = std::env::var("ZORTER_SCAN_ROOT").unwrap_or_else(|_| "C:\\".into());
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let s = scan(Path::new(&root), &cancel, &ScanProgress::default()).unwrap();
+    let gb = |b: u64| b as f64 / 1e9;
+    println!("{root}: {:.1} GB in {} files / {} folders, {} ms, {} denied, cloud-only {:.1} GB",
+        gb(s.tree.size), s.tree.files, s.tree.dirs, s.elapsed_ms, s.denied_dirs, gb(s.cloud_bytes));
+    fn big(n: &crate::space::scan::DirNode, path: String, depth: usize, gb: &dyn Fn(u64) -> f64) {
+        for c in n.children.iter().filter(|c| c.size > 4_000_000_000) {
+            let p = format!("{path}\\{}", c.name);
+            if depth < 5 { big(c, p.clone(), depth + 1, gb); }
+            if depth >= 2 { println!("  {:>7.1} GB  {}  (own files {:.1} GB)", gb(c.size), p, gb(c.own_size)); }
+        }
+    }
+    big(&s.tree, root.trim_end_matches('\\').to_string(), 0, &gb);
+    for g in &s.groups {
+        println!("  [{}] {:.1} GB", g.group, gb(g.bytes));
+    }
+    for i in crate::space::insights::insights(&s) {
+        let locked = i.items.iter().filter(|x| x.locked.is_some()).count();
+        println!("* {:?} {:.2} GB {} ({} items, {} locked) e.g. {}", i.safety, gb(i.bytes), i.title, i.items.len(), locked,
+            i.items.first().map(|x| x.path.as_str()).unwrap_or(""));
+    }
+    let t = std::time::Instant::now();
+    let done = std::sync::atomic::AtomicUsize::new(0);
+    let (n, sets) = crate::space::duplicates::find_duplicates(&s.dup_candidates, &cancel, &done);
+    for d in sets.iter().take(6) {
+        println!("  dup {:.0} MB x{}: {}", d.size as f64 / 1e6, d.paths.len(), d.paths.join("  |  "));
+    }
+    println!("duplicates: {} candidates, {} sets, {:.2} GB wasted, {} ms", n, sets.len(),
+        gb(sets.iter().map(|d| d.wasted).sum()), t.elapsed().as_millis());
+}
