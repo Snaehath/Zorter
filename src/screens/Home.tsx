@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useStore } from '../lib/storeContext';
 import { useSpace } from '../lib/spaceContext';
-import { api } from '../lib/api';
+import { folderPreview } from '../lib/previewCache';
 import { bytes, plural } from '../lib/format';
 import type { AnalyzePreview } from '../lib/types';
 import { Button, Logo, Panel, Tip } from '../components/kit';
@@ -59,7 +59,7 @@ function OrganizeFlow() {
   useEffect(() => {
     if (!folder || analyze.running || scan.running) return;
     let alive = true;
-    api.analyzePreview(folder).then(
+    folderPreview(folder).then(
       (data) => alive && setPreview({ dir: folder, data }),
       () => alive && setPreview(null),
     );

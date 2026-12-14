@@ -178,7 +178,7 @@ To change the app icon, edit `src-tauri/icons/app-icon.svg` and run `npx tauri i
 ```text
 src/                     React UI
   screens/               Home, Scan, Analyze, Organize, Search, Storage, Settings
-  components/            Shared UI: kit.tsx (panels, badges, buttons, Tip), SpaceCharts.tsx
+  components/            Shared UI: kit.tsx (panels, buttons, Tip, EmptyState), FlowSteps, FolderMap, SpaceCharts
   components/ui/         shadcn/ui components (generated, then owned and edited here)
   lib/                   API bindings, types, app state, formatting
 src-tauri/

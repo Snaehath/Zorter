@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, errorText, events } from './api';
 import { recordAnalysisSpeed } from './estimate';
+import { forgetPreviews } from './previewCache';
 import type { FileKind, Overview } from './types';
 import { StoreContext, type AnalyzeState, type ScanState, type Screen, type Store } from './storeContext';
 
@@ -93,7 +94,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!dir) return;
     setScan({ ...idleScan, running: true });
     try {
-      const report = await api.scan(dir);
+      const report = await api.scan(dir).finally(forgetPreviews);
       setScan({ running: false, progress: null, report, error: null });
     } catch (e) {
       setScan({ ...idleScan, error: errorText(e) });
@@ -107,7 +108,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (!dir) return;
       setAnalyze({ ...idleAnalyze, running: true });
       try {
-        const summary = await api.analyze(dir, force, kinds);
+        const summary = await api.analyze(dir, force, kinds).finally(forgetPreviews);
         recordAnalysisSpeed(summary.timing);
         setAnalyze((s) => ({ ...s, running: false, cancelling: false, summary }));
       } catch (e) {

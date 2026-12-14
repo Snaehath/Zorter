@@ -191,10 +191,6 @@ export function Notice({ tone, title, children }: { tone: keyof typeof NOTICE; t
   );
 }
 
-export function Kbd({ children }: { children: ReactNode }) {
-  return <kbd className="rounded-md border border-line bg-raised px-1.5 py-0.5 font-mono text-[12px] text-text">{children}</kbd>;
-}
-
 // ---------------------------------------------------------------------------
 // Thumbnails
 // ---------------------------------------------------------------------------

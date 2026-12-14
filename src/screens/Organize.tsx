@@ -27,6 +27,7 @@ import { FolderBar } from '../components/FolderBar';
 import { OrganizeOptions } from '../components/OrganizeOptions';
 import { Button, Chip, EmptyState, FeatureGrid, Heading, Notice, Panel, SectionLabel, Thumb, Tip } from '../components/kit';
 import { FlowSteps } from '../components/FlowSteps';
+import { forgetPreviews } from '../lib/previewCache';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -256,7 +257,7 @@ export function OrganizeScreen() {
     if (!confirm) return;
     setApplying(true);
     try {
-      const r = await api.apply(confirm.changes);
+      const r = await api.apply(confirm.changes).finally(forgetPreviews);
       toast.success(`Organized ${plural(r.organized, 'file')}`, {
         description: 'Every change can be undone.',
         action: { label: 'Undo', onClick: () => void undo() },
@@ -277,7 +278,7 @@ export function OrganizeScreen() {
   async function undo() {
     const id = toast.loading('Undoing…');
     try {
-      const r = await api.undo();
+      const r = await api.undo().finally(forgetPreviews);
       toast.success(`Restored ${plural(r.restored, 'file')}`, { id, description: 'Back to their original names and folders.' });
       await load();
     } catch (e) {

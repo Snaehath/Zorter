@@ -17,7 +17,7 @@ where
     T: Send + 'static,
     F: FnOnce() -> Result<T> + Send + 'static,
 {
-    tokio::task::spawn_blocking(f)
+    tauri::async_runtime::spawn_blocking(f)
         .await
         .map_err(|e| AppError::Generic(format!("Background task failed: {e}")))?
 }

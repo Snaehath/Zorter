@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Box, CircleCheck, Clock, Cpu, Database, Eye, FileText, RefreshCw, Settings, Undo2, type LucideIcon } from 'lucide-react';
 import { api, errorText } from '../lib/api';
+import { forgetPreviews } from '../lib/previewCache';
 import { useStore } from '../lib/storeContext';
 import type { ModelStatus } from '../lib/types';
 import { bytes, plural, relativeTime } from '../lib/format';
@@ -40,7 +41,7 @@ export function SettingsScreen() {
   const undo = async () => {
     setUndoing(true);
     try {
-      const r = await api.undo();
+      const r = await api.undo().finally(forgetPreviews);
       toast.success(`Restored ${plural(r.restored, 'file')}`, { description: 'Back to their original names and folders.' });
     } catch (e) {
       toast.error("Couldn't undo", { description: errorText(e) });

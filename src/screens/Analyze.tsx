@@ -15,7 +15,8 @@ import {
 } from 'lucide-react';
 import { useStore } from '../lib/storeContext';
 import { duration, plural } from '../lib/format';
-import { api, errorText } from '../lib/api';
+import { errorText } from '../lib/api';
+import { folderPreview } from '../lib/previewCache';
 import { estimateFor } from '../lib/estimate';
 import type { AnalyzeFileEvent, AnalyzePreview, FileKind } from '../lib/types';
 import { KINDS, loadKinds, saveKinds } from '../lib/kinds';
@@ -250,7 +251,7 @@ export function AnalyzeScreen() {
   useEffect(() => {
     if (!folder || s.running) return;
     let alive = true;
-    api.analyzePreview(folder).then(
+    folderPreview(folder).then(
       (data) => alive && setPreview({ dir: folder, data, error: null }),
       (e: unknown) => alive && setPreview({ dir: folder, data: null, error: errorText(e) }),
     );

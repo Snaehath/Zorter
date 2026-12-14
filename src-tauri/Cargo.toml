@@ -17,7 +17,6 @@ tauri = { version = "2", features = [] }
 tauri-plugin-log = "2"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-tokio = { version = "1", features = ["full"] }
 blake3 = { version = "1.5", features = ["mmap"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp", "gif"] }
 walkdir = "2.5"
