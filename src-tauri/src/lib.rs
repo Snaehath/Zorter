@@ -42,7 +42,6 @@ pub fn run() {
             commands::space::space_scan,
             commands::space::space_cancel,
             commands::space::space_folder,
-            commands::space::space_large_files,
             commands::space::space_duplicates,
             commands::space::space_recycle,
             commands::space::space_restore,

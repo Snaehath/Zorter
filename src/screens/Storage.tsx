@@ -5,7 +5,6 @@ import {
   ChevronRight,
   CircleCheck,
   Copy,
-  FileStack,
   Files,
   Folder,
   FolderOpen,
@@ -18,7 +17,6 @@ import {
   Lock,
   PieChart,
   RotateCcw,
-  Search,
   ShieldCheck,
   Square,
   Trash2,
@@ -32,8 +30,8 @@ import { bytes, duration, plural, relativeTime } from '../lib/format';
 import { cx } from '../lib/cx';
 import { spaceApi, useSpace } from '../lib/spaceContext';
 import { folderNotes, type FolderNote } from '../lib/folderNotes';
-import type { Drive, DuplicateReport, FolderEntry, FolderView, Insight, LargeFile, Safety, SpaceSummary } from '../lib/spaceTypes';
-import { Button, Heading, Notice, Panel, SectionLabel, SegmentBar, Tip, type Tone } from '../components/kit';
+import type { Drive, DuplicateReport, FolderEntry, FolderView, Insight, Safety, SpaceSummary } from '../lib/spaceTypes';
+import { Button, EmptyState, FeatureGrid, Heading, Notice, Panel, SectionLabel, SegmentBar, Tip, type Tone } from '../components/kit';
 import { AgeBars, SliceDetail, TypeDonut } from '../components/SpaceCharts';
 import { FolderMap } from '../components/FolderMap';
 import {
@@ -60,12 +58,11 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 
-type Tab = 'insights' | 'folders' | 'breakdown' | 'large' | 'duplicates';
+type Tab = 'insights' | 'folders' | 'breakdown' | 'duplicates';
 const TABS: { id: Tab; label: string; icon: typeof Lightbulb }[] = [
   { id: 'insights', label: 'Insights', icon: Lightbulb },
   { id: 'folders', label: 'Folders', icon: LayoutGrid },
   { id: 'breakdown', label: 'Breakdown', icon: PieChart },
-  { id: 'large', label: 'Large files', icon: FileStack },
   { id: 'duplicates', label: 'Duplicates', icon: Copy },
 ];
 
@@ -86,8 +83,6 @@ const SAFETY: Record<Safety, { tone: Tone; label: string; hint: string }> = {
     hint: "Zorter won't remove this; follow the tip instead",
   },
 };
-
-const msTime = (ms: number) => (ms ? relativeTime(new Date(ms).toISOString()) : '—');
 
 function SizeBar({ value, max, className }: { value: number; max: number; className?: string }) {
   return (
@@ -631,65 +626,6 @@ function BreakdownTab() {
   );
 }
 
-function LargeFilesTab() {
-  const { revision } = useSpace();
-  const [files, setFiles] = useState<{ rev: number; list: LargeFile[] } | null>(null);
-  const [filter, setFilter] = useState('');
-  const sel = useSelection();
-
-  useEffect(() => {
-    let alive = true;
-    void spaceApi.largeFiles(500).then((list) => alive && setFiles({ rev: revision, list }));
-    return () => {
-      alive = false;
-    };
-  }, [revision]);
-
-  const list = files?.rev === revision ? files.list : null;
-  if (!list) return <Panel className="animate-pulse px-6 py-8 text-dim">Loading…</Panel>;
-  const q = filter.trim().toLowerCase();
-  const shown = q ? list.filter((f) => f.path.toLowerCase().includes(q)) : list;
-  const max = list[0]?.size ?? 0;
-
-  return (
-    <>
-      <div className="mb-3 flex items-center gap-3">
-        <label className="flex flex-1 items-center gap-2 rounded-lg border border-line bg-panel px-3 py-1.5">
-          <Search size={15} className="text-faint" />
-          <input
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            placeholder="Filter by name or folder (e.g. .mp4, Downloads)"
-            className="flex-1 bg-transparent text-[13px] outline-none placeholder:text-faint"
-          />
-        </label>
-        <span className="text-[13px] text-dim">
-          {plural(shown.length, 'file')} over 50 MB · {bytes(shown.reduce((a, f) => a + f.size, 0))}
-        </span>
-      </div>
-      <Panel className="overflow-hidden">
-        {shown.slice(0, 300).map((f) => (
-          <div key={f.path} className="flex items-center gap-3 border-b border-line-soft px-4 py-2 text-[13px] last:border-b-0">
-            {f.locked ? <Locked reason={f.locked} /> : <Check on={sel.sel.has(f.path)} onChange={() => sel.toggle(f.path, f.size)} />}
-            <span className="min-w-0 flex-1" title={f.locked ?? f.path}>
-              <span className="block truncate">{f.path.split('\\').pop()}</span>
-              <span className="block truncate text-[12px] text-faint">{f.path.slice(0, f.path.lastIndexOf('\\'))}</span>
-            </span>
-            <SizeBar value={f.size} max={max} className="hidden w-28 sm:block" />
-            <span className="w-20 shrink-0 text-right font-semibold">{bytes(f.size)}</span>
-            <span className="hidden w-28 shrink-0 whitespace-nowrap text-right text-[12px] text-faint md:block">
-              {msTime(f.modified_ms)}
-            </span>
-            <RevealButton path={f.path} />
-          </div>
-        ))}
-        {shown.length === 0 && <div className="px-4 py-6 text-center text-dim">No files over 50 MB match.</div>}
-      </Panel>
-      <CleanupBar sel={sel.sel} onDone={sel.clear} />
-    </>
-  );
-}
-
 function DuplicatesTab() {
   const { revision } = useSpace();
   const [report, setReport] = useState<{
@@ -918,11 +854,24 @@ export function StorageScreen() {
       )}
 
       {!s && !space.running && (
-        <Panel className="px-6 py-12 text-center">
-          <ShieldCheck className="mx-auto mb-3 text-accent" size={28} />
-          <div className="text-dim">Pick a drive to see what's using the space.</div>
-          <div className="mt-1 text-[12px] text-faint">Nothing is removed unless you choose to — and then only to the Recycle Bin.</div>
-        </Panel>
+        <>
+          <Panel className="mb-4">
+            <EmptyState icon={ShieldCheck} title="Pick a drive above to see what fills it">
+              A full drive takes about a minute. Nothing is removed unless you choose to, and then only to the Recycle Bin.
+            </EmptyState>
+          </Panel>
+          <FeatureGrid
+            items={[
+              {
+                icon: Lightbulb,
+                title: 'What you can free',
+                text: 'Caches, temp files, old installers and other safe wins, with the reason for each.',
+              },
+              { icon: LayoutGrid, title: 'Where the space goes', text: 'A map of the biggest folders that you can click into.' },
+              { icon: Copy, title: 'Duplicate files', text: 'Identical copies of big files, and how much space they waste.' },
+            ]}
+          />
+        </>
       )}
 
       {s && (
@@ -946,9 +895,6 @@ export function StorageScreen() {
             </TabsContent>
             <TabsContent value="breakdown">
               <BreakdownTab />
-            </TabsContent>
-            <TabsContent value="large">
-              <LargeFilesTab />
             </TabsContent>
             <TabsContent value="duplicates">
               <DuplicatesTab />

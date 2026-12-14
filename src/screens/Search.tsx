@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ExternalLink, Folder, Images, Search, Sparkles, TriangleExclamationPoint } from 'lucide-react';
 import { useStore } from '../lib/storeContext';
 import { plural } from '../lib/format';
+import { takeSearch } from '../lib/searchHandoff';
 import { api, errorText } from '../lib/api';
 import type { SearchResponse } from '../lib/types';
 import { Button, EmptyState, Heading, Notice, Panel, Thumb, Tip } from '../components/kit';
@@ -23,7 +24,16 @@ export function SearchScreen() {
   const lastQuery = useRef('');
   const input = useRef<HTMLInputElement>(null);
 
-  useEffect(() => input.current?.focus(), []);
+  // A query typed on Home runs as soon as the screen opens.
+  useEffect(() => {
+    input.current?.focus();
+    const q = takeSearch();
+    if (q) {
+      setQuery(q);
+      void run(q, PAGE);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once on open
+  }, []);
 
   const run = async (q: string, n: number) => {
     if (!q.trim()) return;

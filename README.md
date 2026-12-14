@@ -30,9 +30,8 @@ into folders and makes them searchable by meaning. Nothing is uploaded anywhere.
 - **Search** by meaning ("dark cyberpunk city wallpapers") using local embeddings, with keyword fallback when the search index isn't available.
 - **Storage** shows where the space on a drive or folder has gone, and what can safely go:
   - **Insights** recognize space that is rebuilt or downloaded again on demand (package manager caches, `node_modules`, Rust `target` folders, Python virtual environments, web build caches, temp files, crash dumps) and space that needs a decision (old installers and archives in Downloads, large files untouched for a year). Each insight is rated *Safe to remove*, *Review first* or *Explained*. System space such as `Windows.old`, the page file, local AI models, VM disks and browser caches is explained, with how to reclaim it, but never touched.
-  - **Folders**: a size map and a sortable table you can drill into.
+  - **Folders**: a size map and a list of the biggest folders you can click into, with what can be freed in each.
   - **Breakdown** of the space by file type and by how long ago files changed.
-  - **Large files** over 50 MB, with a filter.
   - **Duplicates**: byte-identical copies of your own files (hard links don't count).
 
   Scanning is read-only and takes seconds to a couple of minutes for a whole drive. Cleaning only ever moves items to the Recycle Bin, with Undo. Windows, program folders, your profile folders and system files are refused outright.

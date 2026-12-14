@@ -91,13 +91,6 @@ export interface FolderView {
   entries: FolderEntry[];
 }
 
-export interface LargeFile {
-  path: string;
-  size: number;
-  modified_ms: number;
-  locked: string | null;
-}
-
 export interface DuplicateSet {
   size: number;
   wasted: number;

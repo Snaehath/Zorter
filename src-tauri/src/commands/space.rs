@@ -15,7 +15,7 @@ use crate::filesystem::operations::{FileOperationAction, OperationJournalEntry};
 use crate::space::duplicates::{find_duplicates, DuplicateSet};
 use crate::space::insights::{insights, Insight};
 use crate::space::protect::refusal;
-use crate::space::scan::{scan, AgeTotal, FileRec, GroupTotal, ScanProgress, SpaceScan};
+use crate::space::scan::{scan, AgeTotal, GroupTotal, ScanProgress, SpaceScan};
 
 use super::blocking;
 
@@ -276,28 +276,6 @@ pub async fn space_folder(path: Option<String>, state: State<'_, AppState>) -> R
             is_root: dir == s.root,
             entries,
         })
-    })
-    .await
-}
-
-#[derive(Serialize)]
-pub struct LargeFile {
-    #[serde(flatten)]
-    pub file: FileRec,
-    pub locked: Option<String>,
-}
-
-#[tauri::command]
-pub async fn space_large_files(limit: usize, state: State<'_, AppState>) -> Result<Vec<LargeFile>> {
-    let store = state.space.clone();
-    blocking(move || {
-        let guard = store.lock().unwrap();
-        let s = guard.as_ref().ok_or_else(no_scan)?;
-        Ok(s.large
-            .iter()
-            .take(limit.clamp(1, 2000))
-            .map(|f| LargeFile { locked: refusal(Path::new(&f.path)), file: f.clone() })
-            .collect())
     })
     .await
 }
