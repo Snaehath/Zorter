@@ -166,7 +166,7 @@ The Tauri CLI downloads NSIS and WiX automatically on first build.
 ### Releasing a new version
 
 1. Bump `version` in `package.json` and `src-tauri/Cargo.toml` (`tauri.conf.json` reads it from `package.json`).
-2. Run `npx tauri build`, tag the commit (`git tag v0.2.0`) and attach both installers to a GitHub release.
+2. Run `npx tauri build`, tag the commit (`git tag v<version>`) and attach both installers to a GitHub release.
 
 Zorter follows [Semantic Versioning](https://semver.org/). It stays at `0.x` until the on-disk index format is stable and it has been used on real libraries; `1.0.0` marks that commitment.
 
