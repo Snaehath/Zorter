@@ -36,7 +36,7 @@ into folders and makes them searchable by meaning. Nothing is uploaded anywhere.
   - **Duplicates**: byte-identical copies of your own files (hard links don't count).
 
   Scanning is read-only and takes seconds to a couple of minutes for a whole drive. Cleaning only ever moves items to the Recycle Bin, with Undo. Windows, program folders, your profile folders and system files are refused outright.
-- **Status** of the models, index, storage and operation history. Switch models here: the vision model (MiniCPM-V 4.6 by default, Ministral 3 as backup) and the document model (Ministral 3 by default, Qwen 3.5 or Granite 4.2 as alternatives).
+- **Settings**: status of the models, index, storage and operation history. Switch models here: the vision model (MiniCPM-V 4.6 by default, Ministral 3 as backup) and the document model (Ministral 3 by default, Qwen 3.5 or Granite 4.2 as alternatives).
 
 | AI analysis | Organization plan | Semantic search |
 | --- | --- | --- |
@@ -92,7 +92,7 @@ Some useful combinations:
 │   React UI (WebView2)          Tauri IPC            Rust core                  │
 │   Home · Scan · Analyze   ──── commands ────►   scan / analyze / organize      │
 │   Organize · Search       ◄──── events ─────    search / undo / storage        │
-│   Storage · Status                                    │                        │
+│   Storage · Settings                                  │                        │
 │                                                       ├─► Filesystem: walk,    │
 │                                                       │   BLAKE3, thumbnails,  │
 │                                                       │   journaled moves      │
@@ -177,7 +177,7 @@ To change the app icon, edit `src-tauri/icons/app-icon.svg` and run `npx tauri i
 
 ```text
 src/                     React UI
-  screens/               Home, Scan, Analyze, Organize, Search, Storage, Status
+  screens/               Home, Scan, Analyze, Organize, Search, Storage, Settings (Status.tsx)
   components/            Shared UI: kit.tsx (panels, badges, buttons, Tip), SpaceCharts.tsx
   components/ui/         shadcn/ui components (generated, then owned and edited here)
   lib/                   API bindings, types, app state, formatting

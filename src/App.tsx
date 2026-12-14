@@ -1,5 +1,5 @@
-import { lazy, Suspense, type ReactNode } from 'react';
-import { Activity, FolderSearch, HardDrive, House, Layers, Search, Sparkles, type LucideIcon } from 'lucide-react';
+import { lazy, Suspense } from 'react';
+import { FolderSearch, HardDrive, House, Layers, Search, Settings, Sparkles, type LucideIcon } from 'lucide-react';
 import { StoreProvider } from './lib/store';
 import { SpaceProvider } from './lib/space';
 import { useSpace } from './lib/spaceContext';
@@ -37,7 +37,7 @@ const NAV: { title?: string; items: NavItem[] }[] = [
   },
 ];
 
-function NavButton({ item, active, busy, extra }: { item: NavItem; active: boolean; busy?: boolean; extra?: ReactNode }) {
+function NavButton({ item, active, busy }: { item: NavItem; active: boolean; busy?: boolean }) {
   const { go } = useStore();
   const Icon = item.icon;
   return (
@@ -53,10 +53,8 @@ function NavButton({ item, active, busy, extra }: { item: NavItem; active: boole
       <span className="flex-1">{item.label}</span>
       {busy ? (
         <span className="h-2 w-2 animate-pulse rounded-full bg-purple" title="Running" />
-      ) : item.step ? (
-        <span className={cx('text-[11px] tabular-nums', active ? 'text-white/60' : 'text-faint')}>{item.step}</span>
       ) : (
-        extra
+        item.step && <span className={cx('text-[11px] tabular-nums', active ? 'text-white/60' : 'text-faint')}>{item.step}</span>
       )}
     </button>
   );
@@ -70,12 +68,6 @@ function Sidebar() {
     scan: scan.running,
     storage: space.running,
   };
-  const health = overview && (
-    <span
-      className={cx('h-2 w-2 rounded-full', overview.online ? 'bg-ok' : 'bg-bad')}
-      title={overview.online ? 'Ollama is running' : "Ollama isn't running"}
-    />
-  );
   return (
     <aside className="flex w-[212px] shrink-0 flex-col border-r border-line-soft bg-panel/60">
       <div className="flex items-center gap-2.5 px-5 pb-5 pt-6">
@@ -98,7 +90,7 @@ function Sidebar() {
           </div>
         ))}
         <div className="mt-auto border-t border-line-soft py-3">
-          <NavButton item={{ id: 'status', label: 'Status', icon: Activity }} active={screen === 'status'} extra={health} />
+          <NavButton item={{ id: 'status', label: 'Settings', icon: Settings }} active={screen === 'status'} />
           {overview && <div className="px-3 pt-2 text-[11px] text-faint">v{overview.version}</div>}
         </div>
       </nav>

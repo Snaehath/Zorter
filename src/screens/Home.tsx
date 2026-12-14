@@ -192,7 +192,7 @@ function SpaceLine() {
 export function HomeScreen() {
   const { overview, go } = useStore();
 
-  // Only speak up when something needs fixing; the details live on the Status screen.
+  // Only speak up when something needs fixing; the details live in Settings.
   const missing = overview?.models.filter((m) => !m.installed).map((m) => m.name) ?? [];
   const problem = !overview
     ? null
@@ -223,7 +223,7 @@ export function HomeScreen() {
         >
           <CircleAlert size={16} className="shrink-0 text-warn" />
           <span className="flex-1">{problem}</span>
-          <span className="text-[12px] text-faint">Status →</span>
+          <span className="text-[12px] text-faint">Settings →</span>
         </button>
       )}
 

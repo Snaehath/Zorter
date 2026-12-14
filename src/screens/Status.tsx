@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import { Activity, Box, CircleCheck, Clock, Cpu, Database, Eye, FileText, RefreshCw, Undo2, type LucideIcon } from 'lucide-react';
+import { Box, CircleCheck, Clock, Cpu, Database, Eye, FileText, RefreshCw, Settings, Undo2, type LucideIcon } from 'lucide-react';
 import { api, errorText } from '../lib/api';
 import { useStore } from '../lib/storeContext';
 import type { ModelStatus } from '../lib/types';
@@ -71,7 +71,7 @@ export function StatusScreen() {
 
   return (
     <div className="screen-in">
-      <Heading icon={Activity} title="Status">
+      <Heading icon={Settings} title="Settings">
         <Button icon={RefreshCw} onClick={() => void refresh()} busy={refreshing}>
           Refresh
         </Button>
@@ -150,7 +150,7 @@ export function StatusScreen() {
             </div>
           ))}
 
-      <SectionLabel className="mb-2">STATUS</SectionLabel>
+      <SectionLabel className="mb-2">SYSTEM</SectionLabel>
       <Panel className="mb-6 px-5 py-3">
         {o ? (
           <>
