@@ -20,7 +20,7 @@ function Row({ icon: Icon, label, children }: { icon: LucideIcon; label: string;
   );
 }
 
-export function StatusScreen() {
+export function SettingsScreen() {
   const { overview: o, overviewError, refreshOverview, analyze } = useStore();
   const [switching, setSwitching] = useState(false);
   const analyzing = analyze.running;

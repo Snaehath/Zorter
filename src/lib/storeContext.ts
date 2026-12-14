@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 import type { AnalyzeFileEvent, AnalyzeStarted, AnalyzeSummary, FileKind, Overview, Progress, ScanReport } from './types';
 
-export type Screen = 'home' | 'scan' | 'analyze' | 'organize' | 'search' | 'storage' | 'status';
+export type Screen = 'home' | 'scan' | 'analyze' | 'organize' | 'search' | 'storage' | 'settings';
 
 export interface ScanState {
   running: boolean;

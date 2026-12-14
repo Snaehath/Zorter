@@ -256,3 +256,42 @@ export function Tip({
     </Tooltip>
   );
 }
+
+/** Centered placeholder for a screen with nothing to show yet: what it does and what to press. */
+export function EmptyState({
+  icon: Icon,
+  title,
+  children,
+  action,
+}: {
+  icon: LucideIcon;
+  title: string;
+  children?: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-center px-6 py-10 text-center">
+      <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-accent/10 text-accent ring-1 ring-accent/20">
+        <Icon size={22} />
+      </span>
+      <div className="text-[15px] font-semibold">{title}</div>
+      {children && <div className="mt-1.5 max-w-[460px] text-[13px] leading-relaxed text-dim">{children}</div>}
+      {action && <div className="mt-5">{action}</div>}
+    </div>
+  );
+}
+
+/** A row of small "what you get" cards. */
+export function FeatureGrid({ items }: { items: { icon: LucideIcon; title: string; text: ReactNode }[] }) {
+  return (
+    <div className={cx('grid gap-3', items.length === 4 ? 'grid-cols-4' : 'grid-cols-3')}>
+      {items.map(({ icon: Icon, title, text }) => (
+        <div key={title} className="rounded-xl border border-line-soft bg-panel/50 p-4">
+          <Icon size={17} className="mb-2.5 text-accent" />
+          <div className="text-[13px] font-semibold">{title}</div>
+          <div className="mt-1 text-[12px] leading-relaxed text-dim">{text}</div>
+        </div>
+      ))}
+    </div>
+  );
+}

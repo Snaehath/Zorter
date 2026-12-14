@@ -1,5 +1,16 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ArrowRight, Check, CircleAlert, FolderOpen, FolderSearch, HardDrive, Layers, Search, Sparkles, type LucideIcon } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  CircleAlert,
+  FolderOpen,
+  FolderSearch,
+  HardDrive,
+  Layers,
+  Search,
+  Sparkles,
+  type LucideIcon,
+} from 'lucide-react';
 import { useStore } from '../lib/storeContext';
 import { useSpace } from '../lib/spaceContext';
 import { api } from '../lib/api';
@@ -91,7 +102,9 @@ function OrganizeFlow() {
     hint = 'Quick, no AI yet. Shows what is in the folder and any duplicates.';
   } else {
     s1 = 'done';
-    d1 = r ? `${plural(r.files_discovered, 'file')}${r.duplicates ? ` · ${plural(r.duplicates, 'duplicate')}` : ''}` : plural(total, 'file');
+    d1 = r
+      ? `${plural(r.files_discovered, 'file')}${r.duplicates ? ` · ${plural(r.duplicates, 'duplicate')}` : ''}`
+      : plural(total, 'file');
     if (analyze.running) {
       s2 = 'current';
       const t = analyze.started?.total ?? 0;
@@ -218,7 +231,7 @@ export function HomeScreen() {
 
       {problem && (
         <button
-          onClick={() => go('status')}
+          onClick={() => go('settings')}
           className="mb-4 flex w-full items-center gap-2.5 rounded-lg border border-warn/40 bg-warn/5 px-4 py-2.5 text-left text-[13px] text-dim hover:border-warn/70"
         >
           <CircleAlert size={16} className="shrink-0 text-warn" />

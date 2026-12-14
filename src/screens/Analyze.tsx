@@ -1,5 +1,18 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ArrowRight, CircleCheck, CircleX, FileText, Play, RotateCcw, Sparkles, Square } from 'lucide-react';
+import {
+  ArrowRight,
+  CircleCheck,
+  CircleX,
+  Eye,
+  FileText,
+  FolderOpen,
+  Search,
+  ShieldCheck,
+  Play,
+  RotateCcw,
+  Sparkles,
+  Square,
+} from 'lucide-react';
 import { useStore } from '../lib/storeContext';
 import { duration, plural } from '../lib/format';
 import { api, errorText } from '../lib/api';
@@ -7,7 +20,8 @@ import { estimateFor } from '../lib/estimate';
 import type { AnalyzeFileEvent, AnalyzePreview, FileKind } from '../lib/types';
 import { KINDS, loadKinds, saveKinds } from '../lib/kinds';
 import { FolderBar } from '../components/FolderBar';
-import { Button, Heading, Notice, Panel, SegmentBar, Tag, Thumb, Tip } from '../components/kit';
+import { Button, EmptyState, FeatureGrid, Heading, Notice, Panel, SegmentBar, Tag, Thumb, Tip } from '../components/kit';
+import { FlowSteps } from '../components/FlowSteps';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cx } from '../lib/cx';
 
@@ -173,10 +187,7 @@ function StartPanel({
           const info = KINDS.find((i) => i.kind === k.kind)!;
           return (
             <Tip key={k.kind} content={info.hint}>
-              <ToggleGroupItem
-                value={k.kind}
-                className="h-auto gap-2 px-3 py-1.5 text-[13px] text-faint"
-              >
+              <ToggleGroupItem value={k.kind} className="h-auto gap-2 px-3 py-1.5 text-[13px] text-faint">
                 <info.icon size={15} className={chosen.includes(k.kind) ? 'text-accent' : ''} />
                 {info.label}
                 <span className="text-faint">
@@ -231,7 +242,7 @@ function StartPanel({
 }
 
 export function AnalyzeScreen() {
-  const { folder, analyze: s, startAnalyze, cancelAnalyze, go } = useStore();
+  const { folder, chooseFolder, analyze: s, startAnalyze, cancelAnalyze, go } = useStore();
   const now = useNow(s.running);
   const [preview, setPreview] = useState<{ dir: string; data: AnalyzePreview | null; error: string | null } | null>(null);
 
@@ -256,7 +267,9 @@ export function AnalyzeScreen() {
 
   return (
     <div className="screen-in">
-      <Heading icon={Sparkles} title="AI Analysis" />
+      <Heading icon={Sparkles} title="AI Analysis">
+        <FlowSteps current="analyze" />
+      </Heading>
 
       <FolderBar disabled={s.running}>
         {s.running && (
@@ -276,7 +289,36 @@ export function AnalyzeScreen() {
         </div>
       )}
 
-      {!hasRun && !folder && <Panel className="px-6 py-10 text-center text-dim">Choose a folder to get started.</Panel>}
+      {!hasRun && !folder && (
+        <Panel>
+          <EmptyState
+            icon={FolderOpen}
+            title="Choose a folder to analyze"
+            action={
+              <Button variant="primary" icon={FolderOpen} onClick={() => void chooseFolder()}>
+                Choose folder
+              </Button>
+            }
+          >
+            Step 2 of 3. Local AI looks at each file and describes it, so Zorter can name and sort it.
+          </EmptyState>
+        </Panel>
+      )}
+
+      {!hasRun && folder && (
+        <>
+          <FeatureGrid
+            items={[
+              { icon: Eye, title: 'Descriptions & tags', text: 'What each image or document shows: subject, category, colours, topics.' },
+              { icon: FileText, title: 'Better names', text: 'Readable names like misty_pine_forest.jpg instead of IMG_2041.jpg.' },
+              { icon: Search, title: 'Search by meaning', text: 'Find files later by describing them, e.g. “beach at sunset”.' },
+            ]}
+          />
+          <div className="mt-4 flex items-center justify-center gap-2 text-[12px] text-faint">
+            <ShieldCheck size={14} /> Runs on this computer with Ollama — your files never leave it.
+          </div>
+        </>
+      )}
 
       {s.running && !s.started && (
         <Panel className="mb-5 px-6 py-5">

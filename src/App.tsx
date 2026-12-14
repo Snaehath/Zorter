@@ -11,7 +11,7 @@ import { ScanScreen } from './screens/Scan';
 import { AnalyzeScreen } from './screens/Analyze';
 import { OrganizeScreen } from './screens/Organize';
 import { SearchScreen } from './screens/Search';
-import { StatusScreen } from './screens/Status';
+import { SettingsScreen } from './screens/Settings';
 // Storage pulls in the chart library; load it only when the screen is opened.
 const StorageScreen = lazy(() => import('./screens/Storage').then((m) => ({ default: m.StorageScreen })));
 import { Toaster } from '@/components/ui/sonner';
@@ -90,7 +90,7 @@ function Sidebar() {
           </div>
         ))}
         <div className="mt-auto border-t border-line-soft py-3">
-          <NavButton item={{ id: 'status', label: 'Settings', icon: Settings }} active={screen === 'status'} />
+          <NavButton item={{ id: 'settings', label: 'Settings', icon: Settings }} active={screen === 'settings'} />
           {overview && <div className="px-3 pt-2 text-[11px] text-faint">v{overview.version}</div>}
         </div>
       </nav>
@@ -117,8 +117,8 @@ function Current() {
           <StorageScreen />
         </Suspense>
       );
-    case 'status':
-      return <StatusScreen />;
+    case 'settings':
+      return <SettingsScreen />;
   }
 }
 

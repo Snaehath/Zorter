@@ -1,8 +1,21 @@
-import { ArrowRight, CircleCheck, Copy, File, FileText, FolderSearch, Image, Sparkles, type LucideIcon } from 'lucide-react';
+import {
+  ArrowRight,
+  CircleCheck,
+  Copy,
+  File,
+  FileText,
+  Files,
+  FolderOpen,
+  FolderSearch,
+  Image,
+  Sparkles,
+  type LucideIcon,
+} from 'lucide-react';
 import { useStore } from '../lib/storeContext';
-import { bytes, duration, plural } from '../lib/format';
+import { baseName, bytes, duration, plural } from '../lib/format';
 import { FolderBar } from '../components/FolderBar';
-import { Button, Heading, Notice, Panel, SegmentBar } from '../components/kit';
+import { Button, EmptyState, FeatureGrid, Heading, Notice, Panel, SegmentBar } from '../components/kit';
+import { FlowSteps } from '../components/FlowSteps';
 import { cx } from '../lib/cx';
 
 function Stat({ icon: Icon, label, value, tone }: { icon: LucideIcon; label: string; value: string; tone?: string }) {
@@ -18,31 +31,69 @@ function Stat({ icon: Icon, label, value, tone }: { icon: LucideIcon; label: str
 }
 
 export function ScanScreen() {
-  const { folder, scan, startScan, go } = useStore();
+  const { folder, chooseFolder, scan, startScan, go } = useStore();
   const r = scan.report;
   const p = scan.progress;
 
   return (
     <div className="screen-in">
-      <Heading icon={FolderSearch} title="Scan" />
+      <Heading icon={FolderSearch} title="Scan">
+        <FlowSteps current="scan" />
+      </Heading>
       <FolderBar disabled={scan.running}>
-        <Button variant={r ? 'ghost' : 'primary'} icon={FolderSearch} onClick={() => void startScan()} disabled={!folder} busy={scan.running}>
-          {r ? 'Scan again' : 'Scan'}
-        </Button>
+        {(r || scan.running) && (
+          <Button variant="ghost" icon={FolderSearch} onClick={() => void startScan()} busy={scan.running}>
+            Scan again
+          </Button>
+        )}
       </FolderBar>
 
       {scan.error && (
-        <Notice tone="bad" title="Scan failed">
-          {scan.error}
-        </Notice>
+        <div className="mb-4">
+          <Notice tone="bad" title="Scan failed">
+            {scan.error}
+          </Notice>
+        </div>
       )}
 
-      {!scan.running && !r && !scan.error && (
-        <Panel className="px-6 py-10 text-center text-[13px] text-dim">
-          {folder
-            ? 'Scan lists every file in this folder and finds duplicates. Files already indexed are skipped, so it is quick.'
-            : 'Choose a folder to get started.'}
-        </Panel>
+      {!scan.running && !r && (
+        <>
+          <Panel className="mb-4">
+            {folder ? (
+              <EmptyState
+                icon={FolderSearch}
+                title={`Scan ${baseName(folder) || folder}`}
+                action={
+                  <Button variant="primary" icon={FolderSearch} onClick={() => void startScan()}>
+                    Scan folder
+                  </Button>
+                }
+              >
+                Step 1 of 3. Lists every file and finds duplicates — no AI yet. Files Zorter already knows are skipped, so it is quick.
+              </EmptyState>
+            ) : (
+              <EmptyState
+                icon={FolderOpen}
+                title="Choose a folder to start"
+                action={
+                  <Button variant="primary" icon={FolderOpen} onClick={() => void chooseFolder()}>
+                    Choose folder
+                  </Button>
+                }
+              >
+                Pick any folder — Pictures, Downloads, a project. Zorter scans it, describes the files with local AI, then suggests a tidy
+                structure.
+              </EmptyState>
+            )}
+          </Panel>
+          <FeatureGrid
+            items={[
+              { icon: Files, title: 'What is inside', text: 'How many images, documents and other files the folder holds.' },
+              { icon: Copy, title: 'Duplicates', text: 'Byte-identical copies, and how much space they waste.' },
+              { icon: Sparkles, title: 'What is left', text: 'How many files still need AI analysis in the next step.' },
+            ]}
+          />
+        </>
       )}
 
       {scan.running && (
@@ -71,12 +122,7 @@ export function ScanScreen() {
             <Stat icon={Image} label="Images" value={r.images.toLocaleString()} />
             <Stat icon={FileText} label="Documents" value={r.documents.toLocaleString()} />
             <Stat icon={File} label="Other" value={r.other.toLocaleString()} />
-            <Stat
-              icon={Copy}
-              label="Duplicates"
-              value={r.duplicates.toLocaleString()}
-              tone={r.duplicates ? 'text-warn' : 'text-dim'}
-            />
+            <Stat icon={Copy} label="Duplicates" value={r.duplicates.toLocaleString()} tone={r.duplicates ? 'text-warn' : 'text-dim'} />
           </div>
 
           <div className="mt-5 flex items-center gap-4 border-t border-line-soft pt-4">

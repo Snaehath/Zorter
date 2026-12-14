@@ -8,9 +8,12 @@ import {
   Download,
   Folder,
   FolderOpen,
+  FolderTree,
   Layers,
   ListChecks,
   RefreshCw,
+  Sparkles,
+  Undo2,
   TriangleExclamationPoint,
   X,
   type LucideIcon,
@@ -22,7 +25,8 @@ import { loadOptions, saveOptions } from '../lib/planOptions';
 import type { PlanOptions, PlanReport, PlannedChange } from '../lib/types';
 import { FolderBar } from '../components/FolderBar';
 import { OrganizeOptions } from '../components/OrganizeOptions';
-import { Button, Chip, Heading, Notice, Panel, SectionLabel, Thumb, Tip } from '../components/kit';
+import { Button, Chip, EmptyState, FeatureGrid, Heading, Notice, Panel, SectionLabel, Thumb, Tip } from '../components/kit';
+import { FlowSteps } from '../components/FlowSteps';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -200,7 +204,7 @@ function Review({ plan, onBack, onApply }: { plan: PlanReport; onBack: () => voi
 }
 
 export function OrganizeScreen() {
-  const { folder, go, refreshOverview, analyze } = useStore();
+  const { folder, chooseFolder, go, refreshOverview, analyze } = useStore();
   const [plan, setPlan] = useState<PlanReport | null>(null);
   const [loading, setLoading] = useState(Boolean(folder));
   const [error, setError] = useState<string | null>(null);
@@ -296,9 +300,12 @@ export function OrganizeScreen() {
   return (
     <div className="screen-in">
       <Heading icon={Layers} title="Organization plan">
-        <Button icon={RefreshCw} onClick={() => void load()} disabled={!folder || analyze.running} busy={loading}>
-          Refresh
-        </Button>
+        <FlowSteps current="organize" />
+        {folder && (
+          <Button icon={RefreshCw} onClick={() => void load()} disabled={!folder || analyze.running} busy={loading}>
+            Refresh
+          </Button>
+        )}
       </Heading>
       <FolderBar disabled={loading || applying} />
 
@@ -316,17 +323,54 @@ export function OrganizeScreen() {
           </Notice>
         </div>
       )}
-      {!folder && <Panel className="px-6 py-10 text-center text-dim">Choose a folder to plan its organization.</Panel>}
+      {!folder && (
+        <Panel>
+          <EmptyState
+            icon={FolderOpen}
+            title="Choose a folder to organize"
+            action={
+              <Button variant="primary" icon={FolderOpen} onClick={() => void chooseFolder()}>
+                Choose folder
+              </Button>
+            }
+          >
+            Step 3 of 3. Zorter proposes new names and folders from the AI analysis. You review the plan first, and every change can be
+            undone.
+          </EmptyState>
+        </Panel>
+      )}
       {folder && loading && !plan && <Panel className="animate-pulse px-6 py-10 text-center text-dim">Building plan…</Panel>}
 
       {plan && plan.analyzed === 0 && (
-        <Panel className="px-6 py-8 text-center">
-          <div className="mb-1 text-warn">No files in this folder have been analyzed yet.</div>
-          <div className="mb-4 text-[13px] text-dim">Zorter needs AI descriptions before it can suggest names and folders.</div>
-          <Button variant="primary" icon={ArrowRight} onClick={() => go('analyze')}>
-            Analyze this folder
-          </Button>
+        <Panel>
+          <EmptyState
+            icon={Sparkles}
+            title="Analyze this folder first"
+            action={
+              <Button variant="primary" icon={Sparkles} onClick={() => go('analyze')}>
+                Go to Analyze
+              </Button>
+            }
+          >
+            None of the {plural(plan.total_files, 'file')} here have AI descriptions yet. Zorter needs them to suggest names and folders.
+          </EmptyState>
         </Panel>
+      )}
+
+      {(!folder || plan?.analyzed === 0) && (
+        <div className="mt-4">
+          <FeatureGrid
+            items={[
+              {
+                icon: FolderTree,
+                title: 'Your layout',
+                text: 'Pick how folders and names look: by category, by style, or keep your folders.',
+              },
+              { icon: ListChecks, title: 'Review first', text: 'See every proposed change and untick anything you want left alone.' },
+              { icon: Undo2, title: 'Undo any time', text: 'Files are moved, never deleted, and the last run can be undone in one click.' },
+            ]}
+          />
+        </div>
       )}
 
       {folder && !reviewing && (!plan || plan.analyzed > 0) && (
