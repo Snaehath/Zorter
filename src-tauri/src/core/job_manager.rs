@@ -18,15 +18,17 @@ impl JobManager {
         }
     }
 
-    pub fn start_job(&self, job_id: &str, description: &str) -> Arc<AtomicBool> {
-        let flag = Arc::new(AtomicBool::new(false));
-        let mut flags = self.cancellation_flags.lock().unwrap();
-        flags.insert(job_id.to_string(), flag.clone());
-
+    /// Start `job_id` unless it is already running. Check and insert happen
+    /// under one lock, so two quick clicks can't start the same job twice.
+    pub fn try_start_job(&self, job_id: &str, description: &str) -> Option<Arc<AtomicBool>> {
         let mut jobs = self.running_jobs.lock().unwrap();
+        if jobs.contains_key(job_id) {
+            return None;
+        }
         jobs.insert(job_id.to_string(), description.to_string());
-
-        flag
+        let flag = Arc::new(AtomicBool::new(false));
+        self.cancellation_flags.lock().unwrap().insert(job_id.to_string(), flag.clone());
+        Some(flag)
     }
 
     pub fn cancel_job(&self, job_id: &str) -> bool {
@@ -45,10 +47,5 @@ impl JobManager {
 
         let mut jobs = self.running_jobs.lock().unwrap();
         jobs.remove(job_id);
-    }
-
-
-    pub fn get_running_jobs(&self) -> HashMap<String, String> {
-        self.running_jobs.lock().unwrap().clone()
     }
 }

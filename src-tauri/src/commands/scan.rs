@@ -11,7 +11,7 @@ use tauri::{AppHandle, Emitter, State};
 use crate::core::app_state::AppState;
 use crate::core::errors::Result;
 use crate::core::events::ProgressEvent;
-use crate::filesystem::census::census;
+use crate::filesystem::kinds::{kind_of, Census};
 use crate::filesystem::scanner::scan_directory;
 use crate::organization::deduplication::detect_duplicates;
 use crate::storage::repository::{IndexedFile, Repository};
@@ -57,7 +57,6 @@ pub async fn scan_folder(dir: String, state: State<'_, AppState>, app: AppHandle
     let repo = state.repository.clone();
     blocking(move || {
         let started = Instant::now();
-        let counts = census(&dir);
         let (indexed_ids, analyzed_ids): (HashSet<String>, HashSet<String>) = {
             let r = repo.lock().unwrap();
             (
@@ -70,6 +69,10 @@ pub async fn scan_folder(dir: String, state: State<'_, AppState>, app: AppHandle
             let _ = app.emit("scan:progress", ProgressEvent { current, total });
         })?;
 
+        let mut counts = Census::default();
+        for f in &files {
+            counts.add(kind_of(Path::new(&f.current_path)));
+        }
         let unique: HashSet<&str> = files.iter().map(|f| f.id.as_str()).collect();
         let already = files.iter().filter(|f| indexed_ids.contains(&f.id)).count();
         let dupes = detect_duplicates(&files);
@@ -77,7 +80,7 @@ pub async fn scan_folder(dir: String, state: State<'_, AppState>, app: AppHandle
         Ok(ScanReport {
             directory: dir.display().to_string(),
             files_discovered: counts.total,
-            images: files.len(),
+            images: counts.images,
             documents: counts.documents,
             other: counts.other,
             already_indexed: already,

@@ -23,17 +23,14 @@ pub fn cosine_similarity(a: &[f32], b: &[f32]) -> f32 {
     }
 }
 
-pub fn rank_by_similarity(
+pub fn rank_by_similarity<'a>(
     query_vector: &[f32],
-    embeddings: &HashMap<String, Vec<f32>>,
+    embeddings: &'a HashMap<String, Vec<f32>>,
     min_similarity: f32,
-) -> Vec<(String, f32)> {
-    let mut scores: Vec<(String, f32)> = embeddings
+) -> Vec<(&'a str, f32)> {
+    let mut scores: Vec<(&str, f32)> = embeddings
         .iter()
-        .map(|(file_id, vec)| {
-            let sim = cosine_similarity(query_vector, vec);
-            (file_id.clone(), sim)
-        })
+        .map(|(file_id, vec)| (file_id.as_str(), cosine_similarity(query_vector, vec)))
         .filter(|(_, sim)| *sim >= min_similarity)
         .collect();
 

@@ -141,7 +141,7 @@ export function SearchScreen() {
 
       {!result && !error && (
         <Panel className="px-6 py-10 text-center text-dim">
-          Search your analyzed images by meaning — colours, mood, subjects, places.
+          Search your analyzed files by meaning — topics, subjects, colours, moods, places.
         </Panel>
       )}
     </div>

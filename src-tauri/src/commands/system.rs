@@ -7,9 +7,9 @@ use tauri::State;
 
 use crate::ai::provider::{model_installed, RuntimeProvider};
 use crate::core::app_state::AppState;
-use crate::core::errors::{AppError, Result};
+use crate::core::errors::Result;
 use crate::filesystem::operations::find_undoable_operation;
-use crate::storage::repository::VISION_MODELS;
+use crate::storage::repository::{DOCUMENT_MODELS, VISION_MODELS};
 use crate::filesystem::thumbnail::{generate_thumbnail, thumbnail_to_data_url};
 
 use super::blocking;
@@ -36,6 +36,8 @@ pub struct Overview {
     pub models: Vec<ModelStatus>,
     /// Every vision model the user can choose from; `models` holds the one in use.
     pub vision_models: Vec<ModelStatus>,
+    /// Every document model the user can choose from.
+    pub document_models: Vec<ModelStatus>,
     pub files: usize,
     pub analyzed: usize,
     pub searchable: usize,
@@ -59,14 +61,11 @@ fn dir_size(path: &Path) -> u64 {
         .sum()
 }
 
-/// Switch the vision model used for analysis (one of `VISION_MODELS`).
+/// Switch the model used for `kind` ("vision" or "document").
 #[tauri::command]
-pub async fn set_vision_model(model: String, state: State<'_, AppState>) -> Result<()> {
-    if !VISION_MODELS.contains(&model.as_str()) {
-        return Err(AppError::Model(format!("Unknown vision model '{model}'.")));
-    }
+pub async fn set_model(kind: String, model: String, state: State<'_, AppState>) -> Result<()> {
     let repo = state.repository.clone();
-    blocking(move || repo.lock().unwrap().set_vision_model(&model)).await
+    blocking(move || repo.lock().unwrap().set_model(&kind, &model)).await
 }
 
 #[tauri::command]
@@ -77,7 +76,8 @@ pub async fn get_overview(state: State<'_, AppState>) -> Result<Overview> {
         let online = ollama.health_check().unwrap_or(false);
         let installed = if online { ollama.fetch_models().unwrap_or_default() } else { Vec::new() };
 
-        let repo = repo.lock().unwrap();
+        let guard = repo.lock().unwrap();
+        let repo = &*guard;
         let settings = repo.get_settings();
         let analyses = repo.get_all_analyses();
         let history = repo.get_operation_history().unwrap_or_default();
@@ -87,8 +87,13 @@ pub async fn get_overview(state: State<'_, AppState>) -> Result<Overview> {
             let found = installed.iter().find(|m| model_installed(std::slice::from_ref(m), &name));
             ModelStatus { kind, installed: found.is_some(), size_bytes: found.map(|m| m.size_bytes).unwrap_or(0), name }
         };
-        let models = vec![status("Vision", settings.vision_model.clone()), status("Embedding", settings.preferred_embedding_model.clone())];
+        let models = vec![
+            status("Vision", settings.vision_model.clone()),
+            status("Documents", settings.document_model.clone()),
+            status("Embedding", settings.preferred_embedding_model.clone()),
+        ];
         let vision_models = VISION_MODELS.iter().map(|n| status("Vision", n.to_string())).collect();
+        let document_models = DOCUMENT_MODELS.iter().map(|n| status("Documents", n.to_string())).collect();
 
         let files = repo.get_all_files().len();
         let last_scan = std::fs::metadata(base.join("index").join("files.json"))
@@ -102,16 +107,17 @@ pub async fn get_overview(state: State<'_, AppState>) -> Result<Overview> {
             .max()
             .map(|d| d.to_rfc3339());
 
-        Ok(Overview {
+        let mut overview = Overview {
             version: env!("CARGO_PKG_VERSION"),
             endpoint: settings.ollama_endpoint.clone(),
             online,
             models,
             vision_models,
+            document_models,
             files,
             analyzed: analyses.len(),
-            searchable: repo.get_all_embeddings().len(),
-            storage_bytes: dir_size(&base),
+            searchable: repo.embedding_count(),
+            storage_bytes: 0, // set below, after the lock is released
             storage_path: base.display().to_string(),
             last_scan,
             last_analysis,
@@ -120,7 +126,11 @@ pub async fn get_overview(state: State<'_, AppState>) -> Result<Overview> {
             operations_undone: history.iter().filter(|e| e.operation_type.starts_with("rollback:")).count(),
             undoable: find_undoable_operation(&history)
                 .map(|op| UndoableOperation { timestamp: op.timestamp, files: op.actions.len() }),
-        })
+        };
+        drop(guard);
+        // Walking the data folder can take a moment: do it without the lock.
+        overview.storage_bytes = dir_size(&base);
+        Ok(overview)
     })
     .await
 }

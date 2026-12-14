@@ -1,7 +1,9 @@
 // Mirrors the Rust payloads in src-tauri/src/commands and core/events.rs.
 
+export type FileKind = 'image' | 'document' | 'other';
+
 export interface ModelStatus {
-  kind: 'Vision' | 'Embedding';
+  kind: 'Vision' | 'Documents' | 'Embedding';
   name: string;
   installed: boolean;
   size_bytes: number;
@@ -13,6 +15,7 @@ export interface Overview {
   online: boolean;
   models: ModelStatus[];
   vision_models: ModelStatus[];
+  document_models: ModelStatus[];
   files: number;
   analyzed: number;
   searchable: number;
@@ -60,12 +63,16 @@ export interface FileAnalysis {
   suggested_filename: string;
   model: string;
   analyzed_at: string;
+  kind: FileKind;
 }
 
 export interface AnalyzeStarted {
   total: number;
   already_analyzed: number;
-  model: string;
+  /** Vision model, when the run includes images. */
+  model: string | null;
+  /** Document model, when the run includes documents. */
+  document_model: string | null;
   search_model: string | null;
 }
 
@@ -76,15 +83,26 @@ export interface AnalyzeFileEvent {
   name: string;
   path: string;
   hash: string;
+  kind: FileKind;
   analysis: FileAnalysis | null;
   proposed_name: string | null;
   error: string | null;
 }
 
-export interface AnalyzePreview {
+export interface KindCount {
+  kind: FileKind;
   total: number;
   analyzed: number;
-  remaining: number;
+}
+
+export interface AnalyzePreview {
+  kinds: KindCount[];
+}
+
+export interface KindTiming {
+  kind: FileKind;
+  count: number;
+  ms: number;
 }
 
 export interface AnalyzeSummary {
@@ -94,6 +112,7 @@ export interface AnalyzeSummary {
   cancelled: boolean;
   search_indexed: number;
   elapsed_ms: number;
+  timing: KindTiming[];
 }
 
 export interface PlannedChange {

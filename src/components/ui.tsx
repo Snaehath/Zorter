@@ -1,7 +1,8 @@
-import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
-import { ImageIcon, LoaderCircle, type LucideIcon } from 'lucide-react';
+import { createElement, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { LoaderCircle, type LucideIcon } from 'lucide-react';
 import { api } from '../lib/api';
 import { cx } from '../lib/cx';
+import { fileIcon, kindOfPath } from '../lib/kinds';
 
 /** Nested-diamond brand mark. */
 export function Logo({ size = 28 }: { size?: number }) {
@@ -186,7 +187,7 @@ function loadThumb(path: string, hash: string): Promise<string | null> {
   const key = `${hash}|${path}`;
   let p = thumbCache.get(key);
   if (!p) {
-    p = api.thumbnail(path, hash).catch(() => null);
+    p = kindOfPath(path) === 'image' ? api.thumbnail(path, hash).catch(() => null) : Promise.resolve(null);
     thumbCache.set(key, p);
   }
   return p;
@@ -210,7 +211,7 @@ export function Thumb({ path, hash, className }: { path: string; hash: string; c
         <img src={src} alt="" className="h-full w-full object-cover" draggable={false} />
       ) : (
         <div className={cx('flex h-full w-full items-center justify-center text-faint', src === undefined && 'animate-pulse')}>
-          <ImageIcon size={20} />
+          {createElement(fileIcon(path), { size: 20 })}
         </div>
       )}
     </div>

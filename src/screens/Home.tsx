@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
-import { ChevronRight, Cpu, Database, Eye, Layers, Sparkles, FolderSearch, Search, Activity, Box, type LucideIcon } from 'lucide-react';
+import { ChevronRight, Cpu, Database, Eye, Layers, Sparkles, FolderSearch, Search, Activity, Box, FileText, type LucideIcon } from 'lucide-react';
 import { useStore, type Screen } from '../lib/storeContext';
 import { Badge, Kbd, Logo, Panel, type Tone } from '../components/ui';
 import { cx } from '../lib/cx';
 
 const ACTIONS: { id: Screen; label: string; hint: string; icon: LucideIcon }[] = [
   { id: 'scan', label: 'Scan a directory', hint: 'Index files and find duplicates', icon: FolderSearch },
-  { id: 'analyze', label: 'Analyze files with AI', hint: 'Describe, tag and name images', icon: Sparkles },
+  { id: 'analyze', label: 'Analyze files with AI', hint: 'Describe, tag and name files', icon: Sparkles },
   { id: 'organize', label: 'Organize (rename & categorize)', hint: 'Review and apply the plan', icon: Layers },
-  { id: 'search', label: 'Search files (semantic)', hint: 'Find images by meaning', icon: Search },
+  { id: 'search', label: 'Search files (semantic)', hint: 'Find files by meaning', icon: Search },
   { id: 'status', label: 'View status', hint: 'Models, index and history', icon: Activity },
 ];
 
@@ -30,6 +30,7 @@ export function HomeScreen() {
   }, [active, go]);
 
   const vision = overview?.models.find((m) => m.kind === 'Vision');
+  const docs = overview?.models.find((m) => m.kind === 'Documents');
   const embed = overview?.models.find((m) => m.kind === 'Embedding');
   const modelBadge = (installed: boolean | undefined): [Tone, string] =>
     !overview ? ['muted', 'Checking'] : !overview.online ? ['bad', 'Offline'] : installed ? ['ok', 'Ready'] : ['warn', 'Missing'];
@@ -42,6 +43,7 @@ export function HomeScreen() {
       badge: !overview ? ['muted', 'Checking'] : overview.online ? ['ok', 'Online'] : ['bad', 'Offline'],
     },
     { icon: Eye, label: 'Vision', value: vision?.name ?? '—', badge: modelBadge(vision?.installed) },
+    { icon: FileText, label: 'Documents', value: docs?.name ?? '—', badge: modelBadge(docs?.installed) },
     { icon: Box, label: 'Embedding', value: embed?.name ?? '—', badge: modelBadge(embed?.installed) },
     {
       icon: Database,

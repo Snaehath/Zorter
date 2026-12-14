@@ -5,6 +5,7 @@ import type {
   AnalyzePreview,
   AnalyzeStarted,
   AnalyzeSummary,
+  FileKind,
   Overview,
   PlanOptions,
   PlanReport,
@@ -16,7 +17,7 @@ import type {
 
 export const api = {
   overview: () => invoke<Overview>('get_overview'),
-  setVisionModel: (model: string) => invoke<void>('set_vision_model', { model }),
+  setModel: (kind: 'vision' | 'document', model: string) => invoke<void>('set_model', { kind, model }),
   pickDirectory: () => invoke<string | null>('pick_directory'),
   thumbnail: (path: string, hash: string) => invoke<string | null>('get_thumbnail', { path, hash }),
   reveal: (path: string) => invoke<void>('reveal_in_folder', { path }),
@@ -24,7 +25,8 @@ export const api = {
   scan: (dir: string) => invoke<ScanReport>('scan_folder', { dir }),
 
   analyzePreview: (dir: string) => invoke<AnalyzePreview>('analyze_preview', { dir }),
-  analyze: (dir: string, force: boolean) => invoke<AnalyzeSummary>('analyze_folder', { dir, force }),
+  analyze: (dir: string, force: boolean, kinds: FileKind[]) =>
+    invoke<AnalyzeSummary>('analyze_folder', { dir, force, kinds }),
   cancelAnalysis: () => invoke<boolean>('cancel_analysis'),
 
   plan: (dir: string, options: PlanOptions) => invoke<PlanReport>('plan_folder', { dir, options }),

@@ -24,7 +24,7 @@ pub fn run() {
         )
         .invoke_handler(tauri::generate_handler![
             commands::system::get_overview,
-            commands::system::set_vision_model,
+            commands::system::set_model,
             commands::system::pick_directory,
             commands::system::get_thumbnail,
             commands::system::reveal_in_folder,

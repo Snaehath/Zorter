@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { AnalyzeFileEvent, AnalyzeStarted, AnalyzeSummary, Overview, Progress, ScanReport } from './types';
+import type { AnalyzeFileEvent, AnalyzeStarted, AnalyzeSummary, FileKind, Overview, Progress, ScanReport } from './types';
 
 export type Screen = 'home' | 'scan' | 'analyze' | 'organize' | 'search' | 'status';
 
@@ -38,7 +38,7 @@ export interface Store {
   scan: ScanState;
   startScan: () => Promise<void>;
   analyze: AnalyzeState;
-  startAnalyze: (force: boolean) => Promise<void>;
+  startAnalyze: (force: boolean, kinds: FileKind[]) => Promise<void>;
   cancelAnalyze: () => Promise<void>;
 }
 

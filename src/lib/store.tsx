@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, errorText, events } from './api';
 import { recordAnalysisSpeed } from './estimate';
-import type { Overview } from './types';
+import type { FileKind, Overview } from './types';
 import { StoreContext, type AnalyzeState, type ScanState, type Screen, type Store } from './storeContext';
 
 const idleScan: ScanState = { running: false, progress: null, report: null, error: null };
@@ -102,13 +102,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [folder, refreshOverview]);
 
   const startAnalyze = useCallback(
-    async (force: boolean) => {
+    async (force: boolean, kinds: FileKind[]) => {
       const dir = folder;
       if (!dir) return;
       setAnalyze({ ...idleAnalyze, running: true });
       try {
-        const summary = await api.analyze(dir, force);
-        recordAnalysisSpeed(summary.analyzed, summary.elapsed_ms);
+        const summary = await api.analyze(dir, force, kinds);
+        recordAnalysisSpeed(summary.timing);
         setAnalyze((s) => ({ ...s, running: false, cancelling: false, summary }));
       } catch (e) {
         setAnalyze((s) => ({ ...s, running: false, cancelling: false, error: errorText(e) }));

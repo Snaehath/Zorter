@@ -59,7 +59,7 @@ export function ScanScreen() {
           </div>
           {scan.running && p && (
             <div className="mt-2 text-[12px] text-faint">
-              {p.current.toLocaleString()} / {p.total.toLocaleString()} images
+              {p.current.toLocaleString()} / {p.total.toLocaleString()} files
             </div>
           )}
 
@@ -86,7 +86,8 @@ export function ScanScreen() {
                   </div>
                   <ul className="space-y-1 pl-7 text-[13px] text-dim">
                     <li>
-                      {plural(r.files_discovered, 'file')} discovered ({plural(r.images, 'image')})
+                      {plural(r.files_discovered, 'file')} discovered ({plural(r.images, 'image')}, {plural(r.documents, 'document')},{' '}
+                      {r.other.toLocaleString()} other)
                     </li>
                     <li>
                       <span className={r.needs_analysis ? 'text-warn' : 'text-ok'}>{r.needs_analysis.toLocaleString()}</span> files

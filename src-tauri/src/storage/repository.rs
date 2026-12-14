@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::core::errors::{AppError, Result};
+use crate::filesystem::kinds::FileKind;
 use crate::filesystem::operations::OperationJournalEntry;
 use crate::storage::json_store::{append_jsonl, read_json_file, write_json_atomic};
 use crate::storage::recovery::recover_or_load;
@@ -11,11 +12,14 @@ use crate::storage::recovery::recover_or_load;
 /// Vision models Zorter offers. The first one is the default; the rest are
 /// alternatives the user can switch to from the Status screen.
 pub const VISION_MODELS: [&str; 2] = ["minicpm-v4.6:latest", "ministral-3:3b"];
+/// Text models offered for documents; the first is the default.
+pub const DOCUMENT_MODELS: [&str; 3] = ["ministral-3:3b", "qwen3.5:4b", "granite4.2:3b"];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppSettings {
     pub vision_model: String,
+    pub document_model: String,
     pub preferred_embedding_model: String,
     pub default_naming_convention: String, // "clean_snake_case", "kebab-case", "title_case"
     pub default_organization_behavior: String, // "by_category", "flat_rename", "category_and_style"
@@ -30,6 +34,7 @@ impl Default for AppSettings {
     fn default() -> Self {
         Self {
             vision_model: VISION_MODELS[0].to_string(),
+            document_model: DOCUMENT_MODELS[0].to_string(),
             preferred_embedding_model: "embeddinggemma-2:270m".to_string(),
             default_naming_convention: "subject_scene".to_string(),
             default_organization_behavior: "by_category".to_string(),
@@ -80,6 +85,13 @@ pub struct FileAnalysis {
     pub suggested_filename: String,
     pub model: String,
     pub analyzed_at: String,
+    /// Older indexes only held images, so a missing kind means image.
+    #[serde(default = "default_kind")]
+    pub kind: FileKind,
+}
+
+fn default_kind() -> FileKind {
+    FileKind::Image
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -216,8 +228,17 @@ impl Repository {
         self.settings.clone()
     }
 
-    pub fn set_vision_model(&mut self, model: &str) -> Result<()> {
-        self.settings.vision_model = model.to_string();
+    /// Choose the model for `kind` ("vision" or "document") and persist it.
+    pub fn set_model(&mut self, kind: &str, model: &str) -> Result<()> {
+        let (slot, allowed): (&mut String, &[&str]) = match kind {
+            "vision" => (&mut self.settings.vision_model, &VISION_MODELS),
+            "document" => (&mut self.settings.document_model, &DOCUMENT_MODELS),
+            _ => return Err(AppError::Validation(format!("Unknown model type '{kind}'"))),
+        };
+        if !allowed.contains(&model) {
+            return Err(AppError::Model(format!("'{model}' is not a supported {kind} model")));
+        }
+        *slot = model.to_string();
         write_json_atomic(&self.base_dir.join("config").join("settings.json"), &self.settings)
     }
 
@@ -265,8 +286,13 @@ impl Repository {
     }
 
 
-    pub fn get_all_embeddings(&self) -> HashMap<String, Vec<f32>> {
-        self.embeddings.clone()
+    /// Borrowed view of the search vectors (no copy).
+    pub fn embeddings(&self) -> &HashMap<String, Vec<f32>> {
+        &self.embeddings
+    }
+
+    pub fn embedding_count(&self) -> usize {
+        self.embeddings.len()
     }
 
     pub fn save_embeddings(

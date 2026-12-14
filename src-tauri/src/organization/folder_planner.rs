@@ -3,7 +3,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::organization::classifier::clean_category_name;
-use crate::organization::naming::generate_deterministic_filename;
+use crate::organization::naming::{proposed_name, with_extension};
 use crate::storage::repository::{FileAnalysis, IndexedFile};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -51,19 +51,12 @@ pub fn create_organization_plan(
         }
 
         let orig_path = Path::new(&file.current_path);
-        let ext = orig_path
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("png");
+        let ext = orig_path.extension().and_then(|e| e.to_str()).unwrap_or("");
 
         let (category, subcategory, proposed_name) = if let Some(analysis) = analysis_opt {
             let cat = clean_category_name(&analysis.category);
             let subcat = clean_category_name(&analysis.subcategory);
-            let name = if naming_convention == "original" {
-                file.current_name.clone()
-            } else {
-                generate_deterministic_filename(analysis, ext, naming_convention)
-            };
+            let name = proposed_name(analysis, file, naming_convention);
             (cat, subcat, name)
         } else {
             // Unanalyzed file fallback: clean random hashes/numbers if present
@@ -94,14 +87,14 @@ pub fn create_organization_plan(
         let stem = Path::new(&proposed_name)
             .file_stem()
             .and_then(|s| s.to_str())
-            .unwrap_or("image");
+            .unwrap_or("file");
 
         while candidate_path.exists() || reserved_paths.contains(&candidate_path.to_string_lossy().to_string().to_lowercase()) {
             // If identical to current original file, no collision with self
             if candidate_path == orig_path {
                 break;
             }
-            candidate_name = format!("{}_{:03}.{}", stem, counter, ext);
+            candidate_name = with_extension(&format!("{stem}_{counter:03}"), ext);
             candidate_path = dest_folder.join(&candidate_name);
             counter += 1;
         }

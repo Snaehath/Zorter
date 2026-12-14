@@ -24,7 +24,8 @@ pub fn generate_thumbnail(
     let img = image::open(image_path)
         .map_err(|e| AppError::Image(format!("Failed to open image for thumbnail: {}", e)))?;
 
-    let thumb = img.resize(max_dim, max_dim, FilterType::Triangle);
+    // JPEG has no alpha channel: flatten to RGB or transparent PNGs fail to save.
+    let thumb = image::DynamicImage::ImageRgb8(img.resize(max_dim, max_dim, FilterType::Triangle).to_rgb8());
     thumb
         .save(&out_path)
         .map_err(|e| AppError::Image(format!("Failed to save thumbnail: {}", e)))?;

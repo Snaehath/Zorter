@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Activity, Box, CircleCheck, Clock, Cpu, Database, Eye, FileText, RefreshCw, Undo2, type LucideIcon } from 'lucide-react';
 import { api, errorText } from '../lib/api';
 import { useStore } from '../lib/storeContext';
+import type { ModelStatus } from '../lib/types';
 import { bytes, plural, relativeTime } from '../lib/format';
 import { Badge, Button, Heading, Notice, Panel, SectionLabel } from '../components/ui';
 
@@ -48,12 +49,16 @@ export function StatusScreen() {
     }
   };
 
-  const chooseVision = async (model: string) => {
-    if (model === o?.models.find((m) => m.kind === 'Vision')?.name) return;
+  const chooseModel = async (kind: ModelStatus['kind'], model: string) => {
+    if (model === o?.models.find((m) => m.kind === kind)?.name) return;
+    const isVision = kind === 'Vision';
     setSwitching(true);
     try {
-      await api.setVisionModel(model);
-      setMessage({ tone: 'ok', text: `Now using ${model} for image analysis. Existing results are kept; use “Re-analyze all” to refresh them.` });
+      await api.setModel(isVision ? 'vision' : 'document', model);
+      setMessage({
+        tone: 'ok',
+        text: `Now using ${model} for ${isVision ? 'images' : 'documents'}. Existing results are kept; use “Re-analyze all” to refresh them.`,
+      });
     } catch (e) {
       setMessage({ tone: 'bad', text: errorText(e) });
     } finally {
@@ -84,24 +89,25 @@ export function StatusScreen() {
         </div>
         {o &&
           o.models.map((m) => {
-            const isVision = m.kind === 'Vision';
+            const options = m.kind === 'Vision' ? o.vision_models : m.kind === 'Documents' ? o.document_models : null;
+            const Icon = m.kind === 'Vision' ? Eye : m.kind === 'Documents' ? FileText : Box;
             return (
               <div key={m.kind} className={`${COLS} items-center border-b border-line-soft py-3 text-[14px] last:border-b-0`}>
                 <span className="flex items-center gap-2.5">
-                  {isVision ? <Eye size={16} className="text-accent" /> : <Box size={16} className="text-accent" />}
+                  <Icon size={16} className="text-accent" />
                   {m.kind}
                 </span>
-                {isVision ? (
+                {options ? (
                   <select
                     value={m.name}
-                    onChange={(e) => void chooseVision(e.target.value)}
+                    onChange={(e) => void chooseModel(m.kind, e.target.value)}
                     disabled={switching || analyzing}
-                    title={analyzing ? 'Wait for the current analysis to finish' : 'Vision model used for analysis'}
+                    title={analyzing ? 'Wait for the current analysis to finish' : `${m.kind} model used for analysis`}
                     className="w-fit max-w-full cursor-pointer truncate rounded-md border border-line bg-panel px-2.5 py-1 text-[14px] text-text outline-none focus:border-accent disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    {o.vision_models.map((v, i) => (
+                    {options.map((v, i) => (
                       <option key={v.name} value={v.name}>
-                        {v.name} ({i === 0 ? 'default' : 'backup'}){o.online && !v.installed ? ' · not installed' : ''}
+                        {v.name} ({i === 0 ? 'default' : 'alternative'}){o.online && !v.installed ? ' · not installed' : ''}
                       </option>
                     ))}
                   </select>
@@ -123,7 +129,7 @@ export function StatusScreen() {
           .map((m) => (
             <div key={m.name} className="-mt-4 mb-6 text-[13px] text-dim">
               Install {m.name} with <span className="text-text">ollama pull {m.name}</span>
-              {m.kind === 'Vision' && ', or choose another vision model above'}
+              {m.kind !== 'Embedding' && `, or choose another ${m.kind === 'Vision' ? 'vision' : 'document'} model above`}
             </div>
           ))}
 

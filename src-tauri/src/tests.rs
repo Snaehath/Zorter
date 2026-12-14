@@ -3,12 +3,14 @@ use std::io::Write;
 use std::path::Path;
 
 use crate::filesystem::hashing::calculate_blake3_hash;
+use crate::filesystem::kinds::{kind_of, type_category, walk_files, FileKind};
+use crate::filesystem::text::{extract_text, strip_markup};
 use crate::filesystem::metadata::is_supported_image;
 use crate::filesystem::operations::{
     execute_file_operations, rollback_operation, validate_operation_paths, FileOperationAction,
 };
 use crate::organization::deduplication::detect_duplicates;
-use crate::organization::naming::generate_deterministic_filename;
+use crate::organization::naming::{generate_deterministic_filename, proposed_name};
 use crate::storage::json_store::{read_json_file, write_json_atomic};
 use crate::storage::repository::{FileAnalysis, IndexedFile};
 
@@ -56,6 +58,7 @@ fn test_deterministic_naming() {
         suggested_filename: "egypt_pyramids.png".to_string(),
         model: "qwen".to_string(),
         analyzed_at: "2026-11-20T12:00:00Z".to_string(),
+        kind: FileKind::Image,
     };
 
     let name = generate_deterministic_filename(&egypt_analysis, "png", "subject_scene");
@@ -76,6 +79,7 @@ fn test_deterministic_naming() {
         suggested_filename: "forest_waterfall.png".to_string(),
         model: "qwen".to_string(),
         analyzed_at: "2026-11-20T12:00:00Z".to_string(),
+        kind: FileKind::Image,
     };
 
     let name2 = generate_deterministic_filename(&waterfall_analysis, "png", "subject_scene");
@@ -327,6 +331,7 @@ fn test_planner_layout_and_naming_options() {
         suggested_filename: "forest_sunrise.jpg".into(),
         model: "m".into(),
         analyzed_at: "2026-11-20T12:00:00Z".into(),
+        kind: FileKind::Image,
     };
     let dest = |layout: &str, naming: &str| -> PathBuf {
         let plan = create_organization_plan(&root, std::slice::from_ref(&file), std::slice::from_ref(&analysis), naming, layout);
@@ -373,4 +378,153 @@ fn test_unanalyzed_files_can_be_left_alone() {
     assert_eq!(build_changes(&root, &items, &repo, true).0.len(), 1);
     assert!(build_changes(&root, &items, &repo, false).0.is_empty());
     fs::remove_dir_all(&root).unwrap();
+}
+
+fn sample_file(name: &str) -> IndexedFile {
+    IndexedFile {
+        id: format!("id_{name}"),
+        original_name: name.into(),
+        current_name: name.into(),
+        original_path: format!("C:/in/{name}"),
+        current_path: format!("C:/in/{name}"),
+        file_type: "application/octet-stream".into(),
+        size: 2048,
+        modified_ms: 0,
+        hash: "h".into(),
+        thumbnail_url: None,
+        indexed: true,
+    }
+}
+
+fn sample_analysis(kind: FileKind, suggested: &str) -> FileAnalysis {
+    FileAnalysis {
+        file_id: "x".into(),
+        description: String::new(),
+        subject: vec!["Quarterly revenue and expense overview".into()],
+        category: "Finance".into(),
+        subcategory: "Invoices".into(),
+        tags: vec![],
+        visual_style: "Invoice".into(),
+        environment: None,
+        lighting: None,
+        colors: vec![],
+        orientation: None,
+        suggested_filename: suggested.into(),
+        model: "m".into(),
+        analyzed_at: String::new(),
+        kind,
+    }
+}
+
+#[test]
+fn test_file_kinds_and_type_categories() {
+    assert_eq!(kind_of(Path::new("a.PNG")), FileKind::Image);
+    assert_eq!(kind_of(Path::new("a.gif")), FileKind::Image);
+    assert_eq!(kind_of(Path::new("report.pdf")), FileKind::Document);
+    assert_eq!(kind_of(Path::new("main.rs")), FileKind::Document);
+    assert_eq!(kind_of(Path::new("setup.exe")), FileKind::Other);
+    assert_eq!(kind_of(Path::new("Makefile")), FileKind::Other);
+    assert_eq!(type_category(Path::new("setup.exe")), ("Installers", "Windows".to_string()));
+    assert_eq!(type_category(Path::new("backup.7z")), ("Archives", "7Z".to_string()));
+    assert_eq!(type_category(Path::new("song.flac")), ("Audio", "FLAC".to_string()));
+    assert_eq!(type_category(Path::new("LICENSE")), ("Other Files", "No Extension".to_string()));
+}
+
+#[test]
+fn test_walk_skips_system_and_hidden_entries() {
+    let dir = std::env::temp_dir().join(format!("zorter_walk_{}", uuid::Uuid::new_v4()));
+    fs::create_dir_all(dir.join(".git")).unwrap();
+    fs::create_dir_all(dir.join("$RECYCLE.BIN")).unwrap();
+    for f in ["keep.txt", "desktop.ini", "~$draft.docx", ".git/config", "$RECYCLE.BIN/x.txt"] {
+        File::create(dir.join(f)).unwrap();
+    }
+    let found: Vec<String> = walk_files(&dir).map(|p| p.file_name().unwrap().to_string_lossy().to_string()).collect();
+    assert_eq!(found, vec!["keep.txt".to_string()]);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn test_text_extraction() {
+    assert_eq!(
+        strip_markup("<html><style>p{}</style><p>Hello &amp; welcome</p><p>Line&#33;</p></html>").trim(),
+        "Hello & welcome\n\nLine!"
+    );
+    // Multi-byte text right after an '&' must not split a character.
+    assert!(strip_markup("a & ünïcödé ąę;").contains("ünïcödé"));
+
+    let dir = std::env::temp_dir().join(format!("zorter_text_{}", uuid::Uuid::new_v4()));
+    fs::create_dir_all(&dir).unwrap();
+    let txt = dir.join("notes.md");
+    fs::write(&txt, "# Groceries\n\n\n- milk   and eggs\n").unwrap();
+    assert_eq!(extract_text(&txt).unwrap(), "# Groceries\n\n- milk and eggs");
+    let bin = dir.join("data.txt");
+    fs::write(&bin, [0u8; 64]).unwrap();
+    assert!(extract_text(&bin).is_err());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn test_names_for_documents_and_other_files() {
+    let doc = sample_analysis(FileKind::Document, "invoice_acme_march_2024");
+    assert_eq!(proposed_name(&doc, &sample_file("scan0001.pdf"), "subject_scene"), "invoice_acme_march_2024.pdf");
+    assert_eq!(proposed_name(&doc, &sample_file("scan0001.pdf"), "kebab-case"), "invoice-acme-march-2024.pdf");
+    assert_eq!(proposed_name(&doc, &sample_file("scan0001.pdf"), "original"), "scan0001.pdf");
+    // Files without an extension don't get a trailing dot.
+    assert_eq!(proposed_name(&doc, &sample_file("README"), "subject_scene"), "invoice_acme_march_2024");
+    // Punctuation from model answers never reaches the file name.
+    let messy = sample_analysis(FileKind::Document, "Q3 report, (final). v2");
+    assert_eq!(proposed_name(&messy, &sample_file("a.docx"), "subject_scene"), "q3_report_final_v2.docx");
+    // Type-sorted files always keep their name.
+    let other = sample_analysis(FileKind::Other, "setup");
+    assert_eq!(proposed_name(&other, &sample_file("VSCodeSetup-x64.exe"), "detailed"), "VSCodeSetup-x64.exe");
+}
+
+#[test]
+fn test_old_analyses_load_as_images() {
+    let json = r#"{"file_id":"a","description":"d","subject":[],"category":"c","subcategory":"s","tags":[],
+        "visual_style":"v","environment":null,"lighting":null,"colors":[],"orientation":null,
+        "suggested_filename":"x","model":"m","analyzed_at":"t"}"#;
+    let a: FileAnalysis = serde_json::from_str(json).unwrap();
+    assert_eq!(a.kind, FileKind::Image);
+}
+
+#[test]
+fn test_docx_text_extraction() {
+    let dir = std::env::temp_dir().join(format!("zorter_docx_{}", uuid::Uuid::new_v4()));
+    fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("letter.docx");
+    let mut zip = zip::ZipWriter::new(File::create(&path).unwrap());
+    zip.start_file("word/document.xml", zip::write::SimpleFileOptions::default()).unwrap();
+    zip.write_all(br#"<w:document><w:body><w:p><w:r><w:t>Dear Sam,</w:t></w:r></w:p><w:p><w:r><w:t>Your order #42 has shipped.</w:t></w:r></w:p></w:body></w:document>"#).unwrap();
+    zip.finish().unwrap();
+    assert_eq!(extract_text(&path).unwrap(), "Dear Sam,\n\nYour order #42 has shipped.");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// End-to-end against a local Ollama: `cargo test live_analyzer -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn live_analyzer() {
+    use crate::ai::analyzer::{Analyzer, Models};
+    let ollama = std::sync::Arc::new(crate::ai::ollama::OllamaClient::new("http://127.0.0.1:11434"));
+    let analyzer = Analyzer::new(ollama.clone(), ollama);
+    let models = Models { vision: "minicpm-v4.6:latest".into(), document: "ministral-3:3b".into() };
+    let dir = std::env::temp_dir().join(format!("zorter_live_{}", uuid::Uuid::new_v4()));
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("doc1.txt"), "INVOICE #2024-117\nAcme Hosting Ltd.\nBilled to: Sam Lee\nDate: 12 March 2024\nVPS plan (3 months) ..... $45.00\nTotal due: $45.00").unwrap();
+    fs::write(dir.join("setup.exe"), b"MZ fake").unwrap();
+    // Transparent PNG: also checks alpha is flattened before JPEG encoding.
+    image::RgbaImage::from_fn(640, 400, |x, y| {
+        if y > 250 + (x as i32 - 320).unsigned_abs() / 2 { image::Rgba([40, 110, 60, 255]) } else { image::Rgba([20, 30, 80, 120]) }
+    })
+    .save(dir.join("IMG_1.png"))
+    .unwrap();
+    for name in ["doc1.txt", "setup.exe", "IMG_1.png"] {
+        let mut f = sample_file(name);
+        f.current_path = dir.join(name).to_string_lossy().to_string();
+        let t = std::time::Instant::now();
+        let a = analyzer.analyze(&f, Analyzer::prepare(&f).unwrap(), &models).unwrap();
+        println!("{name} [{:?}] {}ms -> {} | {} / {} | {}", a.kind, t.elapsed().as_millis(), proposed_name(&a, &f, "subject_scene"), a.category, a.subcategory, a.description);
+    }
+    fs::remove_dir_all(&dir).unwrap();
 }

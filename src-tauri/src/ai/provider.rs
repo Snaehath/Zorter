@@ -30,6 +30,22 @@ pub trait VisionProvider: Send + Sync {
     fn analyze_image(&self, model: &str, image_base64: &str) -> Result<VisionAnalysisResponse>;
 }
 
+/// What the document model returns for one file.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DocumentAnalysisResponse {
+    pub description: String,
+    pub topics: Vec<String>,
+    pub category: String,
+    pub subcategory: String,
+    pub doc_type: String,
+    pub keywords: Vec<String>,
+    pub suggested_filename: String,
+}
+
+pub trait DocumentProvider: Send + Sync {
+    fn analyze_document(&self, model: &str, file_name: &str, text: &str) -> Result<DocumentAnalysisResponse>;
+}
+
 pub trait EmbeddingProvider: Send + Sync {
     fn check_availability(&self) -> Result<bool>;
     fn list_models(&self) -> Result<Vec<ModelInfo>>;

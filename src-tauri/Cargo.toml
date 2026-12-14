@@ -18,8 +18,8 @@ tauri-plugin-log = "2"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 tokio = { version = "1", features = ["full"] }
-blake3 = "1.5"
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+blake3 = { version = "1.5", features = ["mmap"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp", "gif"] }
 walkdir = "2.5"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "blocking"] }
 chrono = { version = "0.4", features = ["serde"] }
@@ -29,6 +29,8 @@ dirs = "6.0"
 base64 = "0.22"
 rfd = "0.15"
 log = "0.4"
+zip = { version = "9.8.2", default-features = false, features = ["deflate"] }
+pdf-extract = "0.12.1"
 
 # Smaller, faster release binary for the installer.
 [profile.release]

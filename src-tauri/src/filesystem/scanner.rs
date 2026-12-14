@@ -2,11 +2,11 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use walkdir::WalkDir;
 
 use crate::core::errors::{AppError, Result};
 use crate::filesystem::hashing::calculate_blake3_hash;
-use crate::filesystem::metadata::{extract_metadata, is_supported_image};
+use crate::filesystem::kinds::walk_files;
+use crate::filesystem::metadata::extract_metadata;
 use crate::filesystem::thumbnail::{generate_thumbnail, thumbnail_to_data_url};
 use crate::storage::repository::IndexedFile;
 
@@ -39,30 +39,14 @@ where
         existing_map.insert(f.current_path.clone(), f);
     }
 
-    // Step 1: Collect valid image candidate paths
+    // Step 1: collect every file (images, documents and everything else).
     let mut candidates: Vec<PathBuf> = Vec::new();
-    for entry in WalkDir::new(dir_path)
-        .follow_links(false)
-        .into_iter()
-        .filter_entry(|e| {
-            let file_name = e.file_name().to_string_lossy();
-            !file_name.starts_with('.') && file_name != "node_modules" && file_name != "AppData"
-        })
-    {
+    for path in walk_files(dir_path) {
         if let Some(flag) = cancellation_flag
             && flag.load(Ordering::SeqCst) {
                 return Err(AppError::Cancelled);
             }
-
-        let entry = match entry {
-            Ok(e) => e,
-            Err(_) => continue, // Gracefully handle permission-denied or inaccessible files
-        };
-
-        let path = entry.path();
-        if path.is_file() && is_supported_image(path) {
-            candidates.push(path.to_path_buf());
-        }
+        candidates.push(path);
     }
 
     let total = candidates.len();

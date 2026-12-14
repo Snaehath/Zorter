@@ -3,9 +3,10 @@ use reqwest::blocking::Client;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use crate::ai::prompts::VISION_SYSTEM_PROMPT;
+use crate::ai::prompts::{DOCUMENT_SYSTEM_PROMPT, VISION_SYSTEM_PROMPT};
 use crate::ai::provider::{
-    EmbeddingProvider, ModelInfo, RuntimeProvider, VisionAnalysisResponse, VisionProvider,
+    DocumentAnalysisResponse, DocumentProvider, EmbeddingProvider, ModelInfo, RuntimeProvider, VisionAnalysisResponse,
+    VisionProvider,
 };
 use crate::core::errors::{AppError, Result};
 
@@ -17,7 +18,7 @@ pub struct OllamaClient {
 impl OllamaClient {
     pub fn new(base_url: &str) -> Self {
         let client = Client::builder()
-            .timeout(Duration::from_secs(120))
+            .timeout(Duration::from_secs(300)) // the first call also loads the model
             .build()
             .unwrap_or_else(|_| Client::new());
 
@@ -101,6 +102,72 @@ impl OllamaClient {
     }
 }
 
+impl OllamaClient {
+    /// One non-streaming `/api/generate` call that must return a JSON object.
+    fn generate_json(&self, model: &str, system: &str, prompt: &str, image: Option<&str>) -> Result<Value> {
+        let mut body = json!({
+            "model": model,
+            "system": system,
+            "prompt": prompt,
+            "stream": false,
+            "format": "json",
+            // Reasoning models would otherwise spend the budget thinking.
+            "think": false,
+            "options": { "num_predict": 1024, "temperature": 0.1, "num_ctx": 4096 }
+        });
+        if let Some(img) = image {
+            body["images"] = json!([img]);
+        }
+
+        let resp = self
+            .client
+            .post(format!("{}/api/generate", self.base_url))
+            .json(&body)
+            .send()
+            .map_err(|e| AppError::Ollama(format!("Ollama generate call failed: {e}")))?;
+        if !resp.status().is_success() {
+            let status = resp.status();
+            let err_text = resp.text().unwrap_or_default();
+            return Err(AppError::Ollama(format!("Ollama responded with HTTP {status}: {err_text}")));
+        }
+        let json_resp: Value = resp.json().map_err(|e| AppError::Ollama(format!("Failed to parse response: {e}")))?;
+        let text = json_resp
+            .get("response")
+            .and_then(|r| r.as_str())
+            .ok_or_else(|| AppError::Ollama("Response field missing from Ollama output".into()))?;
+        parse_model_json(text)
+    }
+}
+
+/// Parse a model's JSON reply, tolerating code fences or text around it.
+fn parse_model_json(text: &str) -> Result<Value> {
+    if let Ok(v) = serde_json::from_str::<Value>(text) {
+        return Ok(v);
+    }
+    if let (Some(start), Some(end)) = (text.find('{'), text.rfind('}'))
+        && start < end
+        && let Ok(v) = serde_json::from_str::<Value>(&text[start..=end])
+    {
+        return Ok(v);
+    }
+    let preview: String = text.chars().take(300).collect();
+    Err(AppError::Validation(format!("Model output was not valid JSON: {preview}")))
+}
+
+fn str_field(v: &Value, key: &str) -> Option<String> {
+    match v.get(key)? {
+        Value::String(s) if !s.trim().is_empty() => Some(s.trim().to_string()),
+        Value::Array(a) => a.iter().find_map(|i| i.as_str()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()),
+        _ => None,
+    }
+}
+
+/// The model's suggested name without any extension it added.
+fn filename_stem(v: &Value) -> String {
+    let raw = str_field(v, "suggested_filename").unwrap_or_default().replace(' ', "_");
+    std::path::Path::new(&raw).file_stem().and_then(|s| s.to_str()).unwrap_or("").to_string()
+}
+
 impl VisionProvider for OllamaClient {
     fn check_availability(&self) -> Result<bool> {
         self.health_check()
@@ -112,137 +179,39 @@ impl VisionProvider for OllamaClient {
     }
 
     fn analyze_image(&self, model: &str, image_base64: &str) -> Result<VisionAnalysisResponse> {
-        let url = format!("{}/api/generate", self.base_url);
-
-        let body = json!({
-            "model": model,
-            "prompt": "Analyze this image and describe its subject, aesthetic style, category, lighting, colors, and environment in the requested JSON structure. Output strictly valid JSON immediately. Do not include internal thinking or reasoning.",
-            "system": VISION_SYSTEM_PROMPT,
-            "images": [image_base64],
-            "stream": false,
-            "format": "json",
-            "options": {
-                "num_predict": 1024,
-                "temperature": 0.1
-            }
-        });
-
-        let resp = self
-            .client
-            .post(&url)
-            .json(&body)
-            .send()
-            .map_err(|e| AppError::Ollama(format!("Ollama generate call failed: {}", e)))?;
-
-        if !resp.status().is_success() {
-            let status = resp.status();
-            let err_text = resp.text().unwrap_or_default();
-            return Err(AppError::Ollama(format!(
-                "Ollama responded with HTTP {}: {}",
-                status, err_text
-            )));
-        }
-
-        let json_resp: Value = resp
-            .json()
-            .map_err(|e| AppError::Ollama(format!("Failed to parse response: {}", e)))?;
-
-        let response_text = json_resp
-            .get("response")
-            .and_then(|r| r.as_str())
-            .ok_or_else(|| AppError::Ollama("Response field missing from Ollama output".to_string()))?;
-
-        // Parse structured JSON output
-        let parsed: Value = serde_json::from_str(response_text)
-            .or_else(|_| {
-                // If wrapped in markdown code fence or has text around it, find { and }
-                if let (Some(start), Some(end)) = (response_text.find('{'), response_text.rfind('}'))
-                    && start <= end {
-                        let json_slice = &response_text[start..=end];
-                        if let Ok(val) = serde_json::from_str(json_slice) {
-                            return Ok(val);
-                        }
-                    }
-                let cleaned = response_text
-                    .trim()
-                    .trim_start_matches("```json")
-                    .trim_start_matches("```")
-                    .trim_end_matches("```")
-                    .trim();
-                serde_json::from_str(cleaned)
-            })
-            .map_err(|e| {
-                AppError::Validation(format!(
-                    "Model output could not be parsed as valid JSON: {}. Raw: {}",
-                    e, response_text
-                ))
-            })?;
-
-        let description = parsed
-            .get("description")
-            .and_then(|v| v.as_str())
-            .unwrap_or("Visual image")
-            .to_string();
-
-        let subject = parse_string_array(parsed.get("subject"));
-        let category = parsed
-            .get("category")
-            .and_then(|v| v.as_str())
-            .unwrap_or("Wallpapers")
-            .to_string();
-
-        let subcategory = parsed
-            .get("subcategory")
-            .and_then(|v| {
-                if let Some(s) = v.as_str() {
-                    Some(s.to_string())
-                } else if let Some(arr) = v.as_array() {
-                    arr.first().and_then(|item| item.as_str()).map(|s| s.to_string())
-                } else {
-                    None
-                }
-            })
-            .unwrap_or_else(|| "General".to_string());
-
-        let style = parse_string_array(parsed.get("style"));
-        let environment = parsed
-            .get("environment")
-            .and_then(|v| v.as_str())
-            .map(|s| s.to_string());
-        let lighting = parsed
-            .get("lighting")
-            .and_then(|v| v.as_str())
-            .map(|s| s.to_string());
-        let colors = parse_string_array(parsed.get("colors"));
-        let orientation = parsed
-            .get("orientation")
-            .and_then(|v| v.as_str())
-            .map(|s| s.to_string());
-
-        let suggested_filename = parsed
-            .get("suggested_filename")
-            .and_then(|v| v.as_str())
-            .map(|s| {
-                let clean = s.trim_end_matches(".json").replace(' ', "_");
-                if !clean.ends_with(".png") && !clean.ends_with(".jpg") && !clean.ends_with(".jpeg") {
-                    format!("{}.png", clean)
-                } else {
-                    clean
-                }
-            })
-            .unwrap_or_else(|| "image.png".to_string());
-
+        let v = self.generate_json(
+            model,
+            VISION_SYSTEM_PROMPT,
+            "Analyze this image and describe its subject, aesthetic style, category, lighting, colors, and environment in the requested JSON structure. Output strictly valid JSON immediately.",
+            Some(image_base64),
+        )?;
         Ok(VisionAnalysisResponse {
-            description,
-            subject,
-            category,
-            subcategory,
-            style,
-            environment,
-            lighting,
-            colors,
-            orientation,
-            suggested_filename,
+            description: str_field(&v, "description").unwrap_or_else(|| "Visual image".into()),
+            subject: parse_string_array(v.get("subject")),
+            category: str_field(&v, "category").unwrap_or_else(|| "Wallpapers".into()),
+            subcategory: str_field(&v, "subcategory").unwrap_or_else(|| "General".into()),
+            style: parse_string_array(v.get("style")),
+            environment: str_field(&v, "environment"),
+            lighting: str_field(&v, "lighting"),
+            colors: parse_string_array(v.get("colors")),
+            orientation: str_field(&v, "orientation"),
+            suggested_filename: filename_stem(&v),
+        })
+    }
+}
+
+impl DocumentProvider for OllamaClient {
+    fn analyze_document(&self, model: &str, file_name: &str, text: &str) -> Result<DocumentAnalysisResponse> {
+        let prompt = format!("File name: {file_name}\n\n--- Document text (may be truncated) ---\n{text}");
+        let v = self.generate_json(model, DOCUMENT_SYSTEM_PROMPT, &prompt, None)?;
+        Ok(DocumentAnalysisResponse {
+            description: str_field(&v, "description").unwrap_or_else(|| "Document".into()),
+            topics: parse_string_array(v.get("topics")),
+            category: str_field(&v, "category").unwrap_or_else(|| "Documents".into()),
+            subcategory: str_field(&v, "subcategory").unwrap_or_else(|| "General".into()),
+            doc_type: str_field(&v, "doc_type").unwrap_or_else(|| "Document".into()),
+            keywords: parse_string_array(v.get("keywords")),
+            suggested_filename: filename_stem(&v),
         })
     }
 }

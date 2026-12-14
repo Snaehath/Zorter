@@ -3,4 +3,5 @@ pub mod metadata;
 pub mod operations;
 pub mod scanner;
 pub mod thumbnail;
-pub mod census;
+pub mod kinds;
+pub mod text;

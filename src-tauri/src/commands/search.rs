@@ -5,11 +5,11 @@ use std::path::Path;
 use serde::Serialize;
 use tauri::State;
 
-use crate::ai::provider::{model_installed, RuntimeProvider};
+use crate::ai::provider::{model_installed, EmbeddingProvider, RuntimeProvider};
 use crate::core::app_state::AppState;
 use crate::core::errors::Result;
 use crate::search::keyword::keyword_search;
-use crate::search::semantic::SearchResultItem;
+use crate::search::semantic::{rank, SearchResultItem};
 
 use super::blocking;
 
@@ -50,12 +50,14 @@ fn short_folder(path: &str) -> String {
 pub async fn search_files(query: String, limit: usize, state: State<'_, AppState>) -> Result<SearchResponse> {
     let repo = state.repository.clone();
     let ollama = state.ollama.clone();
-    let engine = state.search_engine.clone();
     blocking(move || {
-        let repo = repo.lock().unwrap();
-        let model = repo.get_settings().preferred_embedding_model;
+        let (model, has_index) = {
+            let r = repo.lock().unwrap();
+            (r.get_settings().preferred_embedding_model, r.embedding_count() > 0)
+        };
 
-        let reason = if repo.get_all_embeddings().is_empty() {
+        // Talk to Ollama without holding the index lock.
+        let reason = if !has_index {
             Some("No search index yet — analyze a folder first")
         } else if !ollama.health_check().unwrap_or(false) {
             Some("Ollama is offline")
@@ -64,20 +66,20 @@ pub async fn search_files(query: String, limit: usize, state: State<'_, AppState
         } else {
             None
         };
-
-        let semantic = match reason {
-            None => engine.search(&repo, &model, &query, &Default::default(), 500).ok(),
-            Some(_) => None,
+        let query_vector = match reason {
+            None if !query.trim().is_empty() => ollama.embed_text(&model, &query).ok(),
+            _ => None,
         };
-        let (mode, reason, items): (_, Option<String>, Vec<SearchResultItem>) = match semantic {
-            Some(items) => ("semantic", None, items),
+
+        let repo = repo.lock().unwrap();
+        let (mode, reason, items): (_, Option<String>, Vec<SearchResultItem>) = match query_vector {
+            Some(v) => ("semantic", None, rank(&repo, &v, 500)),
             None => (
                 "keyword",
                 Some(reason.unwrap_or("Semantic search failed").to_string()),
                 keyword_search(&repo, &query),
             ),
         };
-
         let items: Vec<SearchResultItem> = items.into_iter().filter(|i| Path::new(&i.file.current_path).exists()).collect();
         let total = items.len();
         let hits = items

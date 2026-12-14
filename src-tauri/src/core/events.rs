@@ -2,6 +2,7 @@
 
 use serde::Serialize;
 
+use crate::filesystem::kinds::FileKind;
 use crate::storage::repository::FileAnalysis;
 
 /// `scan:progress` and `analyze:indexing`
@@ -16,7 +17,10 @@ pub struct ProgressEvent {
 pub struct AnalyzeStartedEvent {
     pub total: usize,
     pub already_analyzed: usize,
-    pub model: String,
+    /// Vision model, when this run includes images.
+    pub model: Option<String>,
+    /// Document model, when this run includes documents.
+    pub document_model: Option<String>,
     pub search_model: Option<String>,
 }
 
@@ -29,6 +33,7 @@ pub struct AnalyzeFileEvent {
     pub name: String,
     pub path: String,
     pub hash: String,
+    pub kind: FileKind,
     pub analysis: Option<FileAnalysis>,
     pub proposed_name: Option<String>,
     pub error: Option<String>,
