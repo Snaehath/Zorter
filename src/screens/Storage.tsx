@@ -1,9 +1,8 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
-  ArrowDown,
   ArrowUp,
   ChevronDown,
-  CircleAlert,
+  ChevronRight,
   CircleCheck,
   Copy,
   FileStack,
@@ -13,6 +12,7 @@ import {
   FolderSearch,
   HardDrive,
   Info,
+  Sparkles,
   Lightbulb,
   LayoutGrid,
   Lock,
@@ -44,7 +44,6 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { typeSlices } from '../lib/spaceSlices';
 import {
   AlertDialog,
@@ -402,39 +401,7 @@ function InsightsTab() {
   );
 }
 
-type SortKey = 'size' | 'name' | 'files' | 'newest';
-
-function SortHead({
-  label,
-  k,
-  sort,
-  onSort,
-  className,
-}: {
-  label: string;
-  k: SortKey;
-  sort: { key: SortKey; desc: boolean };
-  onSort: (k: SortKey) => void;
-  className?: string;
-}) {
-  const on = sort.key === k;
-  const Arrow = on && !sort.desc ? ArrowUp : ArrowDown;
-  const right = className?.includes('text-right');
-  return (
-    <TableHead className={cx('h-9 text-[12px] font-normal text-faint', className)}>
-      <button
-        type="button"
-        onClick={() => onSort(k)}
-        className={cx('inline-flex items-center gap-1 hover:text-text', on && 'text-text', right && 'flex-row-reverse')}
-      >
-        {label}
-        <Arrow size={12} className={on ? 'opacity-100' : 'opacity-0'} />
-      </button>
-    </TableHead>
-  );
-}
-
-function FoldersTab() {
+function FoldersTab({ onInsights }: { onInsights: () => void }) {
   const { summary, revision } = useSpace();
   const [path, setPath] = useState<string | null>(null);
   const [view, setView] = useState<{
@@ -443,8 +410,7 @@ function FoldersTab() {
     error: string | null;
   } | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
-  const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'size', desc: true });
-  const sel = useSelection();
+  const [showAll, setShowAll] = useState(false);
   const key = `${revision}|${path ?? ''}`;
 
   useEffect(() => {
@@ -461,13 +427,7 @@ function FoldersTab() {
   const current = view?.key === key ? view : null;
   const v = current?.data;
   const notes = useMemo(() => (v && summary ? folderNotes(v.entries, summary.insights) : new Map<string, FolderNote>()), [v, summary]);
-  const rows = useMemo(() => {
-    if (!v) return [];
-    const dir = sort.desc ? -1 : 1;
-    const val = (e: FolderEntry) =>
-      sort.key === 'name' ? e.name.toLowerCase() : sort.key === 'files' ? e.files : sort.key === 'newest' ? e.newest_ms : e.size;
-    return [...v.entries].sort((a, b) => (val(a) < val(b) ? -dir : val(a) > val(b) ? dir : 0));
-  }, [v, sort]);
+  const rows = useMemo(() => (v ? [...v.entries].sort((a, b) => b.size - a.size) : []), [v]);
   if (!summary) return null;
   if (current?.error)
     return (
@@ -487,10 +447,9 @@ function FoldersTab() {
   const open = (p: string | null) => {
     setPath(p);
     setHovered(null);
-    sel.clear();
+    setShowAll(false);
   };
   const up = crumbs.length > 1 ? crumbs[crumbs.length - 2].path : undefined;
-  const onSort = (k: SortKey) => setSort((s) => ({ key: k, desc: s.key === k ? !s.desc : k !== 'name' }));
   const freeableHere = [...notes.values()].reduce((a, n) => a + n.freeable, 0);
 
   return (
@@ -533,97 +492,124 @@ function FoldersTab() {
         </span>
       </div>
 
+      <Guide freeable={freeableHere} notes={notes} onInsights={onInsights} />
+
       <FolderMap view={v} notes={notes} hovered={hovered} onHover={setHovered} onOpen={open} />
 
       <Panel className="overflow-hidden">
-        <Table className="text-[13px]">
-          <TableHeader>
-            <TableRow className="border-line-soft hover:bg-transparent">
-              <TableHead className="w-10" />
-              <SortHead label="Name" k="name" sort={sort} onSort={onSort} />
-              <SortHead label="Size" k="size" sort={sort} onSort={onSort} className="w-[220px] text-right" />
-              <SortHead label="Files" k="files" sort={sort} onSort={onSort} className="hidden w-28 text-right md:table-cell" />
-              <SortHead label="Last change" k="newest" sort={sort} onSort={onSort} className="hidden w-32 text-right lg:table-cell" />
-              <TableHead className="w-10" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((e) => {
-              const note = notes.get(e.path);
-              return (
-                <TableRow
-                  key={e.path + e.name}
-                  onMouseEnter={() => setHovered(e.path)}
-                  onMouseLeave={() => setHovered(null)}
-                  onClick={() => !e.is_files && open(e.path)}
-                  data-state={hovered === e.path ? 'selected' : undefined}
-                  className={cx('border-line-soft data-[state=selected]:bg-raised', !e.is_files && 'cursor-pointer')}
-                >
-                  <TableCell onClick={(ev) => ev.stopPropagation()}>
-                    {e.locked ? (
-                      <Locked reason={e.locked} />
-                    ) : (
-                      <Check on={sel.sel.has(e.path)} onChange={() => sel.toggle(e.path, e.size)} label={`Select ${e.name}`} />
-                    )}
-                  </TableCell>
-                  <TableCell className="max-w-0">
-                    <div className="flex items-center gap-2">
-                      {e.is_files ? (
-                        <Files size={15} className="shrink-0 text-faint" />
-                      ) : (
-                        <Folder size={15} className="shrink-0 text-accent" />
-                      )}
-                      <span className={cx('truncate', e.is_files ? 'text-dim' : 'text-text')}>{e.name}</span>
-                      {e.denied && (
-                        <Tip content="Some folders inside couldn't be read without admin rights, so this size may be low.">
-                          <CircleAlert size={13} className="shrink-0 text-warn" />
-                        </Tip>
-                      )}
-                      {note && note.freeable > 0 && (
-                        <Tip content={`Can be freed: ${note.reasons.join(', ')}`}>
-                          <span className="shrink-0 rounded-full bg-ok/15 px-2 py-0.5 text-[11px] text-ok">
-                            {bytes(note.freeable)} can be freed
-                          </span>
-                        </Tip>
-                      )}
-                      {note && note.freeable === 0 && note.explained.length > 0 && (
-                        <Tip content={`Explained in Insights: ${note.explained.join(', ')}`}>
-                          <span className="shrink-0 truncate rounded-full bg-accent/10 px-2 py-0.5 text-[11px] text-accent">
-                            {note.explained[0]}
-                          </span>
-                        </Tip>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center justify-end gap-3">
-                      <SizeBar value={e.size} max={max} className="hidden w-20 sm:block" />
-                      <span className="w-[72px] text-right font-semibold">{bytes(e.size)}</span>
-                      <span className="w-9 text-right text-[12px] text-faint">{v.size ? Math.round((e.size / v.size) * 100) : 0}%</span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="hidden text-right text-[12px] text-faint md:table-cell">
-                    {e.is_files ? '' : e.files.toLocaleString()}
-                  </TableCell>
-                  <TableCell className="hidden text-right text-[12px] text-faint lg:table-cell">
-                    {e.is_files ? '' : msTime(e.newest_ms)}
-                  </TableCell>
-                  <TableCell onClick={(ev) => ev.stopPropagation()}>{!e.is_files && <RevealButton path={e.path} />}</TableCell>
-                </TableRow>
-              );
-            })}
-            {rows.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={6} className="py-6 text-center text-dim">
-                  Empty folder.
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
+        <div className="flex items-center justify-between border-b border-line-soft px-4 py-2.5">
+          <SectionLabel>BIGGEST HERE</SectionLabel>
+          <span className="text-[12px] text-faint">Click a folder to look inside</span>
+        </div>
+        {(showAll ? rows : rows.slice(0, LIST_TOP)).map((e) => (
+          <FolderRow
+            key={e.path + e.name}
+            e={e}
+            note={notes.get(e.path)}
+            max={max}
+            total={v.size}
+            lit={hovered === e.path}
+            onHover={setHovered}
+            onOpen={open}
+          />
+        ))}
+        {rows.length === 0 && <div className="py-6 text-center text-[13px] text-dim">Empty folder.</div>}
+        {rows.length > LIST_TOP && (
+          <button
+            onClick={() => setShowAll((x) => !x)}
+            className="w-full border-t border-line-soft py-2.5 text-[12px] text-dim hover:bg-raised hover:text-text"
+          >
+            {showAll ? 'Show fewer' : `Show all ${rows.length} items`}
+          </button>
+        )}
       </Panel>
-      <CleanupBar sel={sel.sel} onDone={sel.clear} />
     </>
+  );
+}
+
+const LIST_TOP = 8;
+
+/** One sentence on what to do in this folder. */
+function Guide({ freeable, notes, onInsights }: { freeable: number; notes: Map<string, FolderNote>; onInsights: () => void }) {
+  const reasons = [...new Set([...notes.values()].flatMap((n) => (n.freeable > 0 ? n.reasons : [])))].slice(0, 3);
+  return freeable > 0 ? (
+    <div className="mb-3 flex items-center gap-3 rounded-lg border border-ok/30 bg-ok/5 px-4 py-2.5 text-[13px]">
+      <Sparkles size={16} className="shrink-0 text-ok" />
+      <span className="min-w-0 flex-1 text-dim">
+        <span className="font-semibold text-ok">{bytes(freeable)}</span> can be freed in these folders
+        {reasons.length > 0 && <> — {reasons.join(', ')}</>}. The green badges show where.
+      </span>
+      <Button variant="success" onClick={onInsights} className="h-8 shrink-0">
+        Review in Insights
+      </Button>
+    </div>
+  ) : (
+    <div className="mb-3 flex items-center gap-3 rounded-lg border border-line-soft bg-panel/50 px-4 py-2.5 text-[13px] text-dim">
+      <Info size={16} className="shrink-0 text-accent" />
+      Nothing here Zorter can safely clear. These are your own files: open a folder to look inside, or show it in Explorer to tidy it
+      yourself.
+    </div>
+  );
+}
+
+function FolderRow({
+  e,
+  note,
+  max,
+  total,
+  lit,
+  onHover,
+  onOpen,
+}: {
+  e: FolderEntry;
+  note: FolderNote | undefined;
+  max: number;
+  total: number;
+  lit: boolean;
+  onHover: (p: string | null) => void;
+  onOpen: (p: string) => void;
+}) {
+  const hint =
+    note && note.freeable > 0 ? (
+      <span className="text-ok">
+        {bytes(note.freeable)} can be freed · {note.reasons.slice(0, 2).join(', ')}
+      </span>
+    ) : note && note.explained.length > 0 ? (
+      <span className="text-accent">{note.explained[0]}</span>
+    ) : e.denied ? (
+      <span className="text-warn">Some folders inside need admin rights, so this may be more</span>
+    ) : e.is_files ? (
+      'Loose files directly in this folder'
+    ) : (
+      plural(e.files, 'file')
+    );
+  return (
+    <div
+      role={e.is_files ? undefined : 'button'}
+      tabIndex={e.is_files ? undefined : 0}
+      onClick={() => !e.is_files && onOpen(e.path)}
+      onKeyDown={(k) => k.key === 'Enter' && !e.is_files && onOpen(e.path)}
+      onMouseEnter={() => onHover(e.path)}
+      onMouseLeave={() => onHover(null)}
+      className={cx(
+        'group flex items-center gap-3 border-b border-line-soft px-4 py-2.5 last:border-b-0',
+        lit && 'bg-raised',
+        !e.is_files && 'cursor-pointer hover:bg-raised',
+      )}
+    >
+      {e.is_files ? <Files size={16} className="shrink-0 text-faint" /> : <Folder size={16} className="shrink-0 text-accent" />}
+      <div className="min-w-0 flex-1">
+        <div className={cx('truncate text-[13px]', e.is_files ? 'text-dim' : 'font-semibold text-text')}>{e.name}</div>
+        <div className="truncate text-[12px] text-faint">{hint}</div>
+      </div>
+      <SizeBar value={e.size} max={max} className="hidden w-24 sm:block" />
+      <span className="w-[76px] text-right text-[13px] font-semibold">{bytes(e.size)}</span>
+      <span className="w-10 text-right text-[12px] text-faint">{total ? `${Math.round((e.size / total) * 100)}%` : ''}</span>
+      <span className="flex w-16 items-center justify-end gap-1" onClick={(ev) => ev.stopPropagation()}>
+        {!e.is_files && <RevealButton path={e.path} />}
+        {!e.is_files && <ChevronRight size={16} className="text-faint group-hover:text-text" />}
+      </span>
+    </div>
   );
 }
 
@@ -956,7 +942,7 @@ export function StorageScreen() {
               <InsightsTab />
             </TabsContent>
             <TabsContent value="folders">
-              <FoldersTab />
+              <FoldersTab onInsights={() => setTab('insights')} />
             </TabsContent>
             <TabsContent value="breakdown">
               <BreakdownTab />

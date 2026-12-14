@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Box, ExternalLink, Folder, Images, Search, TriangleExclamationPoint } from 'lucide-react';
+import { ExternalLink, Folder, Images, Search, Sparkles, TriangleExclamationPoint } from 'lucide-react';
+import { useStore } from '../lib/storeContext';
+import { plural } from '../lib/format';
 import { api, errorText } from '../lib/api';
 import type { SearchResponse } from '../lib/types';
-import { Button, Heading, Notice, Panel, Thumb, Tip } from '../components/kit';
+import { Button, EmptyState, Heading, Notice, Panel, Thumb, Tip } from '../components/kit';
 import { Input } from '@/components/ui/input';
 import { Button as IconButton } from '@/components/ui/button';
 import { cx } from '../lib/cx';
 
 const PAGE = 6;
+const EXAMPLES = ['sunset over the sea', 'receipts and invoices', 'dark city at night', 'screenshots of code', 'people smiling outdoors'];
 
 export function SearchScreen() {
+  const { overview, go } = useStore();
+  const searchable = overview?.searchable ?? 0;
   const [query, setQuery] = useState('');
   const [result, setResult] = useState<SearchResponse | null>(null);
   const [limit, setLimit] = useState(PAGE);
@@ -71,9 +76,11 @@ export function SearchScreen() {
         <>
           <div className="mb-3 flex items-center justify-between border-b border-line-soft pb-3 text-[13px]">
             {result.mode === 'semantic' ? (
-              <span className="flex items-center gap-2 text-dim">
-                <Box size={15} /> Embedding: <span className="text-accent">{result.model}</span>
-              </span>
+              <Tip content={`Embedding model: ${result.model}`}>
+                <span className="flex items-center gap-2 text-dim">
+                  <Sparkles size={15} className="text-accent" /> Matched by meaning
+                </span>
+              </Tip>
             ) : (
               <Tip content={result.reason}>
                 <span className="flex min-w-0 items-center gap-2 text-warn">
@@ -107,15 +114,15 @@ export function SearchScreen() {
                       {h.description && <div className="mt-1 truncate text-[12px] text-faint">{h.description}</div>}
                     </div>
                     <div className="text-right">
-                      <div className="text-[11px] text-dim">{result.mode === 'semantic' ? 'Similarity' : 'Match'}</div>
                       <div
                         className={cx(
-                          'text-[20px] font-semibold',
+                          'text-[18px] font-semibold leading-tight',
                           h.score >= 0.75 ? 'text-ok' : h.score >= 0.5 ? 'text-accent' : 'text-dim',
                         )}
                       >
-                        {h.score.toFixed(2)}
+                        {Math.round(Math.min(1, Math.max(0, h.score)) * 100)}%
                       </div>
+                      <div className="text-[11px] text-faint">match</div>
                     </div>
                     <Tip content="Show in folder">
                       <IconButton
@@ -150,8 +157,43 @@ export function SearchScreen() {
       )}
 
       {!result && !error && (
-        <Panel className="px-6 py-10 text-center text-dim">
-          Search your analyzed files by meaning — topics, subjects, colours, moods, places.
+        <Panel>
+          {searchable === 0 ? (
+            <EmptyState
+              icon={Sparkles}
+              title="Nothing to search yet"
+              action={
+                <Button variant="primary" icon={Sparkles} onClick={() => go('analyze')}>
+                  Analyze a folder
+                </Button>
+              }
+            >
+              Search finds files by what is in them, so it needs AI descriptions first. Analyze a folder and its files show up here.
+            </EmptyState>
+          ) : (
+            <div className="px-6 py-8 text-center">
+              <div className="text-[15px] font-semibold">Describe the file you are looking for</div>
+              <div className="mt-1.5 text-[13px] text-dim">
+                Words about what is in it work best — subjects, colours, moods, places, topics. {plural(searchable, 'file')} can be
+                searched.
+              </div>
+              <div className="mt-5 text-[11px] tracking-wider text-faint">TRY</div>
+              <div className="mt-2 flex flex-wrap justify-center gap-2">
+                {EXAMPLES.map((q) => (
+                  <button
+                    key={q}
+                    onClick={() => {
+                      setQuery(q);
+                      void run(q, PAGE);
+                    }}
+                    className="rounded-full border border-line bg-raised/60 px-3 py-1.5 text-[12px] text-dim transition-colors hover:border-accent/50 hover:text-text"
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </Panel>
       )}
     </div>

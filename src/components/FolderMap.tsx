@@ -1,7 +1,7 @@
 // Size map of one folder: a squarified treemap of its entries, with each big
 // tile showing its own largest subfolders inside, so you can see (and click)
 // two levels at once.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, MousePointerClick } from 'lucide-react';
 import { bytes, plural } from '@/lib/format';
 import type { FolderNote } from '@/lib/folderNotes';
@@ -26,9 +26,11 @@ interface Hover {
 function useWidth() {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
-  useEffect(() => {
+  // Measure before the first paint so the map never flashes empty.
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    setWidth(Math.floor(el.clientWidth));
     const ro = new ResizeObserver(([e]) => setWidth(Math.floor(e.contentRect.width)));
     ro.observe(el);
     return () => ro.disconnect();
@@ -128,9 +130,11 @@ function Tile({
   // Inner layout: the largest subfolders plus one "everything else" block.
   const inner = useMemo(() => {
     if (!nested) return [];
-    const shown = e.children.reduce((a, c) => a + c.size, 0);
+    // Only a few big subfolders, so the map stays readable; the rest is one block.
+    const big = e.children.filter((c) => c.size >= e.size * 0.1).slice(0, 4);
+    const shown = big.reduce((a, c) => a + c.size, 0);
     const items = [
-      ...e.children.map((c) => ({ ...c, rest: false })),
+      ...big.map((c) => ({ ...c, rest: false })),
       { name: 'Other files and folders', size: Math.max(0, e.size - shown), rest: true },
     ].filter((c) => c.size > 0);
     return squarify(items, (c) => c.size, w - GAP * 2, h - HEADER - GAP);
