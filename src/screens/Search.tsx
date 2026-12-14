@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ExternalLink, Folder, Images, Search, Sparkles, TriangleExclamationPoint } from 'lucide-react';
+import { ExternalLink, Folder, Images, MessageSquareText, Palette, Search, Sparkles, TriangleExclamationPoint } from 'lucide-react';
 import { useStore } from '../lib/storeContext';
 import { plural } from '../lib/format';
 import { takeSearch } from '../lib/searchHandoff';
 import { api, errorText } from '../lib/api';
 import type { SearchResponse } from '../lib/types';
-import { Button, EmptyState, Heading, Notice, Panel, Thumb, Tip } from '../components/kit';
+import { Button, EmptyState, FeatureGrid, Heading, Notice, Panel, Thumb, Tip } from '../components/kit';
 import { Input } from '@/components/ui/input';
 import { Button as IconButton } from '@/components/ui/button';
 import { cx } from '../lib/cx';
@@ -57,7 +57,7 @@ export function SearchScreen() {
 
   return (
     <div className="screen-in">
-      <Heading icon={Search} title="Semantic search" />
+      <Heading icon={Search} title="Search" description="Find files by describing what is in them." />
 
       <form onSubmit={submit} className="mb-5 flex gap-3">
         <div className="relative flex-1">
@@ -167,44 +167,69 @@ export function SearchScreen() {
       )}
 
       {!result && !error && (
-        <Panel>
-          {searchable === 0 ? (
-            <EmptyState
-              icon={Sparkles}
-              title="Nothing to search yet"
-              action={
-                <Button variant="primary" icon={Sparkles} onClick={() => go('analyze')}>
-                  Analyze a folder
-                </Button>
-              }
-            >
-              Search finds files by what is in them, so it needs AI descriptions first. Analyze a folder and its files show up here.
-            </EmptyState>
-          ) : (
-            <div className="px-6 py-8 text-center">
-              <div className="text-[15px] font-semibold">Describe the file you are looking for</div>
-              <div className="mt-1.5 text-[13px] text-dim">
-                Words about what is in it work best — subjects, colours, moods, places, topics. {plural(searchable, 'file')} can be
-                searched.
+        <>
+          <Panel>
+            {searchable === 0 ? (
+              <EmptyState
+                icon={Sparkles}
+                title="Nothing to search yet"
+                action={
+                  <Button variant="primary" icon={Sparkles} onClick={() => go('analyze')}>
+                    Analyze a folder
+                  </Button>
+                }
+              >
+                Search finds files by what is in them, so it needs AI descriptions first. Analyze a folder and its files show up here.
+              </EmptyState>
+            ) : (
+              <div className="px-6 py-8 text-center">
+                <div className="text-[15px] font-semibold">Describe the file you are looking for</div>
+                <div className="mt-1.5 text-[13px] text-dim">
+                  Words about what is in it work best — subjects, colours, moods, places, topics. {plural(searchable, 'file')} can be
+                  searched.
+                </div>
+                <div className="mt-5 text-[11px] tracking-wider text-faint">TRY</div>
+                <div className="mt-2 flex flex-wrap justify-center gap-2">
+                  {EXAMPLES.map((q) => (
+                    <button
+                      key={q}
+                      onClick={() => {
+                        setQuery(q);
+                        void run(q, PAGE);
+                      }}
+                      className="rounded-full border border-line bg-raised/60 px-3 py-1.5 text-[12px] text-dim transition-colors hover:border-accent/50 hover:text-text"
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="mt-5 text-[11px] tracking-wider text-faint">TRY</div>
-              <div className="mt-2 flex flex-wrap justify-center gap-2">
-                {EXAMPLES.map((q) => (
-                  <button
-                    key={q}
-                    onClick={() => {
-                      setQuery(q);
-                      void run(q, PAGE);
-                    }}
-                    className="rounded-full border border-line bg-raised/60 px-3 py-1.5 text-[12px] text-dim transition-colors hover:border-accent/50 hover:text-text"
-                  >
-                    {q}
-                  </button>
-                ))}
-              </div>
+            )}
+          </Panel>
+          {searchable > 0 && (
+            <div className="mt-4">
+              <FeatureGrid
+                items={[
+                  {
+                    icon: MessageSquareText,
+                    title: 'Describe, do not name',
+                    text: 'Say what is in the file: “invoice from a hotel”, not “scan_0042”.',
+                  },
+                  {
+                    icon: Palette,
+                    title: 'Add details',
+                    text: 'Colours, places, moods and topics narrow it down: “blue night city rain”.',
+                  },
+                  {
+                    icon: ExternalLink,
+                    title: 'Jump to the file',
+                    text: 'Each result opens its folder in Explorer with the file selected.',
+                  },
+                ]}
+              />
             </div>
           )}
-        </Panel>
+        </>
       )}
     </div>
   );

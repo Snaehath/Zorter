@@ -663,41 +663,65 @@ function DuplicatesTab() {
 
   return (
     <>
-      <Panel className="mb-4 flex flex-wrap items-center gap-4 px-5 py-4">
-        <div className="min-w-[240px] flex-1 text-[13px] text-dim">
-          Finds byte-identical copies of your own files over 1 MB. Files inside apps, caches and environments are left out, and hard links
-          (one file in two places) don't count.
-        </div>
-        {running ? (
-          <>
-            <span className="text-[13px] text-dim">Comparing… {checked.toLocaleString()} checked</span>
+      {!data && !running && (
+        <>
+          <Panel className="mb-4">
+            <EmptyState
+              icon={Copy}
+              title="Find duplicate files"
+              action={
+                <Button variant="primary" icon={Copy} onClick={() => void find()}>
+                  Find duplicates
+                </Button>
+              }
+            >
+              Compares your own files over 1 MB byte by byte. Usually takes under a minute.
+            </EmptyState>
+          </Panel>
+          <FeatureGrid
+            items={[
+              { icon: ShieldCheck, title: 'Only your files', text: 'Files inside apps, caches and environments are left out.' },
+              { icon: CircleCheck, title: 'Keeps one copy', text: 'The oldest copy is marked to keep, so you only pick the extras.' },
+              { icon: RotateCcw, title: 'Undo any time', text: 'Extras go to the Recycle Bin, with Undo right after.' },
+            ]}
+          />
+        </>
+      )}
+      {running && (
+        <Panel className="mb-4 px-5 py-4">
+          <div className="mb-2 flex items-center gap-3 text-[13px]">
+            <span className="flex-1 text-dim">Comparing files… {checked.toLocaleString()} checked</span>
             <Button variant="danger" icon={Square} onClick={() => void spaceApi.cancel()}>
               Stop
             </Button>
-          </>
-        ) : (
-          <Button variant="primary" icon={Copy} onClick={() => void find()}>
-            {data ? 'Search again' : 'Find duplicates'}
-          </Button>
-        )}
-      </Panel>
-      {error && (
-        <Notice tone="bad" title="Couldn't search for duplicates">
-          {error}
-        </Notice>
+          </div>
+          <SegmentBar value={0} indeterminate />
+        </Panel>
       )}
-      {data && (
-        <div className="mb-3 text-[13px] text-dim">
-          {sets.length === 0 ? (
-            'No duplicates found.'
-          ) : (
-            <>
-              <b className="text-text">{plural(sets.length, 'set')}</b> of copies — <span className="text-warn">{bytes(data.wasted)}</span>{' '}
-              could be freed by keeping one of each. The oldest copy is marked “keep”.
-            </>
-          )}
-          {data.cancelled && ' (stopped early — results are partial)'}
+      {error && (
+        <div className="mb-4">
+          <Notice tone="bad" title="Couldn't search for duplicates">
+            {error}
+          </Notice>
         </div>
+      )}
+      {data && !running && (
+        <Panel className="mb-3 flex items-center gap-4 px-5 py-3 text-[13px]">
+          <div className="min-w-0 flex-1 text-dim">
+            {sets.length === 0 ? (
+              <span className="text-ok">No duplicates found.</span>
+            ) : (
+              <>
+                <b className="text-text">{plural(sets.length, 'set')}</b> of copies —{' '}
+                <span className="text-warn">{bytes(data.wasted)}</span> can be freed by keeping one of each.
+              </>
+            )}
+            {data.cancelled && ' (stopped early — results are partial)'}
+          </div>
+          <Button icon={RotateCcw} onClick={() => void find()}>
+            Search again
+          </Button>
+        </Panel>
       )}
       {sets.slice(0, 200).map((s) => (
         <Panel key={s.paths[0]} className="mb-2 overflow-hidden">
@@ -813,7 +837,7 @@ export function StorageScreen() {
 
   return (
     <div className="screen-in">
-      <Heading icon={HardDrive} title="Storage">
+      <Heading icon={HardDrive} title="Storage" description="See what fills your drives and free space safely.">
         {s && !space.running && (
           <Button icon={RotateCcw} onClick={() => void space.startScan(s.root)}>
             Rescan

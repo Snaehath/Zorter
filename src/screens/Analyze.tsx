@@ -268,7 +268,7 @@ export function AnalyzeScreen() {
 
   return (
     <div className="screen-in">
-      <Heading icon={Sparkles} title="AI Analysis">
+      <Heading icon={Sparkles} title="Analyze" description="Local AI describes, tags and names each file.">
         <FlowSteps current="analyze" />
       </Heading>
 

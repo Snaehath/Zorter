@@ -300,7 +300,7 @@ export function OrganizeScreen() {
 
   return (
     <div className="screen-in">
-      <Heading icon={Layers} title="Organization plan">
+      <Heading icon={Layers} title="Organize" description="Review the suggested names and folders, then apply.">
         <FlowSteps current="organize" />
         {folder && (
           <Button icon={RefreshCw} onClick={() => void load()} disabled={!folder || analyze.running} busy={loading}>

@@ -72,7 +72,7 @@ export function SettingsScreen() {
 
   return (
     <div className="screen-in">
-      <Heading icon={Settings} title="Settings">
+      <Heading icon={Settings} title="Settings" description="Models, index and history.">
         <Button icon={RefreshCw} onClick={() => void refresh()} busy={refreshing}>
           Refresh
         </Button>

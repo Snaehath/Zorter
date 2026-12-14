@@ -11,10 +11,15 @@ import {
   Sparkles,
   type LucideIcon,
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useStore } from '../lib/storeContext';
+import { folderPreview } from '../lib/previewCache';
+import { estimateFor } from '../lib/estimate';
+import { KINDS } from '../lib/kinds';
+import type { AnalyzePreview } from '../lib/types';
 import { baseName, bytes, duration, plural } from '../lib/format';
 import { FolderBar } from '../components/FolderBar';
-import { Button, EmptyState, FeatureGrid, Heading, Notice, Panel, SegmentBar } from '../components/kit';
+import { Button, EmptyState, FeatureGrid, Heading, Notice, Panel, SectionLabel, SegmentBar } from '../components/kit';
 import { FlowSteps } from '../components/FlowSteps';
 import { cx } from '../lib/cx';
 
@@ -37,7 +42,7 @@ export function ScanScreen() {
 
   return (
     <div className="screen-in">
-      <Heading icon={FolderSearch} title="Scan">
+      <Heading icon={FolderSearch} title="Scan" description="See what is in a folder and find duplicates.">
         <FlowSteps current="scan" />
       </Heading>
       <FolderBar disabled={scan.running}>
@@ -147,6 +152,58 @@ export function ScanScreen() {
           </div>
         </Panel>
       )}
+
+      {r && !scan.running && folder && <Readiness folder={folder} />}
     </div>
+  );
+}
+
+/** How much of each kind is already analyzed, and roughly how long the rest takes. */
+function Readiness({ folder }: { folder: string }) {
+  const [data, setData] = useState<{ dir: string; p: AnalyzePreview } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    folderPreview(folder).then(
+      (p) => alive && setData({ dir: folder, p }),
+      () => {},
+    );
+    return () => {
+      alive = false;
+    };
+  }, [folder]);
+  const kinds = data?.dir === folder ? data.p.kinds.filter((k) => k.total > 0) : null;
+  if (!kinds || kinds.length === 0) return null;
+  const eta = estimateFor(Object.fromEntries(kinds.map((k) => [k.kind, k.total - k.analyzed])));
+
+  return (
+    <Panel className="screen-in mt-4 p-5">
+      <div className="mb-4 flex items-baseline justify-between">
+        <SectionLabel>READY FOR AI ANALYSIS</SectionLabel>
+        {eta && <span className="text-[12px] text-dim">About {eta} for what is left</span>}
+      </div>
+      <div className="space-y-3.5">
+        {kinds.map((k) => {
+          const info = KINDS.find((i) => i.kind === k.kind)!;
+          const done = k.total ? k.analyzed / k.total : 0;
+          return (
+            <div key={k.kind} className="grid grid-cols-[150px_1fr_120px] items-center gap-4 text-[13px]">
+              <span className="flex items-center gap-2">
+                <info.icon size={15} className="text-accent" />
+                {info.label}
+              </span>
+              <div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-line">
+                  <div className={cx('h-full rounded-full', done === 1 ? 'bg-ok' : 'bg-accent')} style={{ width: `${done * 100}%` }} />
+                </div>
+                <div className="mt-1 truncate text-[11px] text-faint">{info.hint}</div>
+              </div>
+              <span className={cx('text-right', done === 1 ? 'text-ok' : 'text-dim')}>
+                {done === 1 ? 'All done' : `${k.analyzed.toLocaleString()} / ${k.total.toLocaleString()}`}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </Panel>
   );
 }

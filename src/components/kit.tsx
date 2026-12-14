@@ -24,16 +24,28 @@ export function Logo({ size = 28 }: { size?: number }) {
   );
 }
 
-export function Heading({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children?: ReactNode }) {
+/** Page header: icon tile, title, one line on what the screen is for, and actions on the right. */
+export function Heading({
+  icon: Icon,
+  title,
+  description,
+  children,
+}: {
+  icon: LucideIcon;
+  title: string;
+  description?: ReactNode;
+  children?: ReactNode;
+}) {
   return (
-    <div className="mb-5 flex items-center justify-between gap-4">
-      <h1 className="flex items-center gap-2.5 text-[15px] font-semibold tracking-wide text-accent">
-        <Icon size={18} strokeWidth={2.2} />
-        <span>
-          ZORTER <span className="text-faint">/</span> {title.toUpperCase()}
-        </span>
-      </h1>
-      {children && <div className="flex items-center gap-2">{children}</div>}
+    <div className="mb-5 flex items-center gap-4">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent ring-1 ring-accent/20">
+        <Icon size={20} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <h1 className="text-[20px] font-bold leading-tight text-text">{title}</h1>
+        {description && <p className="mt-0.5 truncate text-[13px] text-dim">{description}</p>}
+      </div>
+      {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}
     </div>
   );
 }
@@ -142,11 +154,7 @@ export function Button({
   busy?: boolean;
 }) {
   return (
-    <UiButton
-      {...rest}
-      disabled={disabled || busy}
-      className={cx('h-9 gap-2 px-3.5 text-[13px]', BUTTON_LOOK[variant], className)}
-    >
+    <UiButton {...rest} disabled={disabled || busy} className={cx('h-9 gap-2 px-3.5 text-[13px]', BUTTON_LOOK[variant], className)}>
       {busy ? <LoaderCircle size={15} className="animate-spin" /> : Icon && <Icon size={15} />}
       {children}
     </UiButton>
@@ -157,7 +165,10 @@ const CHIP_TEXT: Record<Tone, string> = { ok: 'text-ok', warn: 'text-warn', bad:
 
 export function Chip({ icon: Icon, tone, children }: { icon?: LucideIcon; tone: Tone; children: ReactNode }) {
   return (
-    <UiBadge variant="outline" className={cx('h-auto gap-2 rounded-lg border-line bg-raised px-3 py-1.5 text-[13px] font-normal', CHIP_TEXT[tone])}>
+    <UiBadge
+      variant="outline"
+      className={cx('h-auto gap-2 rounded-lg border-line bg-raised px-3 py-1.5 text-[13px] font-normal', CHIP_TEXT[tone])}
+    >
       {Icon && <Icon className="size-[15px]!" />}
       <span className="text-text">{children}</span>
     </UiBadge>
