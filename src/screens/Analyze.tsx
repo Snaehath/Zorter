@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ArrowRight, Box, CircleCheck, CircleX, Clock, Cpu, File, FileText, Play, RotateCcw, Sparkles, Square } from 'lucide-react';
+import { ArrowRight, CircleCheck, CircleX, FileText, Play, RotateCcw, Sparkles, Square } from 'lucide-react';
 import { useStore } from '../lib/storeContext';
 import { duration, plural } from '../lib/format';
 import { api, errorText } from '../lib/api';
@@ -231,7 +231,7 @@ function StartPanel({
 }
 
 export function AnalyzeScreen() {
-  const { folder, analyze: s, startAnalyze, cancelAnalyze, overview, go } = useStore();
+  const { folder, analyze: s, startAnalyze, cancelAnalyze, go } = useStore();
   const now = useNow(s.running);
   const [preview, setPreview] = useState<{ dir: string; data: AnalyzePreview | null; error: string | null } | null>(null);
 
@@ -252,12 +252,6 @@ export function AnalyzeScreen() {
   const total = s.started?.total ?? 0;
   const ratio = total > 0 ? s.processed / total : s.summary ? 1 : 0;
   const elapsed = s.summary ? s.summary.elapsed_ms : s.startedAt ? now - s.startedAt : 0;
-  const vision = overview?.models.find((m) => m.kind === 'Vision')?.name;
-  const docModel = overview?.models.find((m) => m.kind === 'Documents')?.name;
-  const modelNames = s.started
-    ? [s.started.model, s.started.document_model].filter(Boolean).join(' · ') || 'none needed'
-    : [vision, docModel].filter(Boolean).join(' · ');
-  const searchModel = s.started?.search_model ?? overview?.models.find((m) => m.kind === 'Embedding')?.name;
   const hasRun = s.running || s.summary || s.error || s.feed.length > 0;
 
   return (
@@ -273,36 +267,6 @@ export function AnalyzeScreen() {
       </FolderBar>
 
       {folder && !s.running && <StartPanel key={folder} preview={current} onStart={(force, kinds) => void startAnalyze(force, kinds)} />}
-
-      <Panel className="mb-5 grid grid-cols-2 divide-x divide-line-soft px-1 py-3 text-[13px]">
-        <div className="space-y-1.5 px-5">
-          <div className="flex items-center gap-2.5">
-            <Box size={15} className="text-dim" />
-            <span className="text-dim">Models:</span>
-            <Tip content="Vision model · Documents model">
-              <span className="truncate font-semibold">{modelNames || '—'}</span>
-            </Tip>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <File size={15} className="text-dim" />
-            <span className="text-dim">Processing:</span>
-            <span>{total ? `${Math.min(s.processed + (s.running ? 1 : 0), total)} / ${total}` : '—'}</span>
-          </div>
-        </div>
-        <div className="space-y-1.5 px-5">
-          <div className="flex items-center gap-2.5">
-            <Cpu size={15} className="text-dim" />
-            <span className="text-dim">Runtime:</span>
-            <span>Ollama</span>
-            <span className="ml-auto truncate text-[12px] text-faint">search: {searchModel ?? 'off'}</span>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <Clock size={15} className="text-dim" />
-            <span className="text-dim">Elapsed:</span>
-            <span>{s.startedAt || s.summary ? duration(elapsed) : '—'}</span>
-          </div>
-        </div>
-      </Panel>
 
       {s.error && (
         <div className="mb-5">
@@ -321,16 +285,8 @@ export function AnalyzeScreen() {
         </Panel>
       )}
 
-      {s.current && <CurrentFile e={s.current} />}
-      {s.running && s.started && !s.current && (
-        <Panel className="px-6 py-10 text-center text-dim">
-          <Sparkles className="mx-auto mb-2 animate-pulse text-purple" />
-          Analyzing the first file…
-        </Panel>
-      )}
-
       {(s.started || s.summary) && (
-        <Panel className="mt-5 flex items-center gap-8 px-6 py-4">
+        <Panel className="mb-5 flex items-center gap-8 px-6 py-4">
           <div className="flex-1">
             <div className="mb-2 text-[13px] font-semibold text-purple">Overall progress</div>
             <div className="flex items-center gap-4">
@@ -347,7 +303,17 @@ export function AnalyzeScreen() {
             <span className="text-right text-warn">{Math.max(0, total - s.processed)}</span>
             <span className="text-dim">Failed:</span>
             <span className={cx('text-right', s.failed ? 'text-bad' : 'text-dim')}>{s.failed}</span>
+            <span className="text-dim">Elapsed:</span>
+            <span className="text-right">{duration(elapsed)}</span>
           </div>
+        </Panel>
+      )}
+
+      {s.current && <CurrentFile e={s.current} />}
+      {s.running && s.started && !s.current && (
+        <Panel className="px-6 py-10 text-center text-dim">
+          <Sparkles className="mx-auto mb-2 animate-pulse text-purple" />
+          Analyzing the first file…
         </Panel>
       )}
 
